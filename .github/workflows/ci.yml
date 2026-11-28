@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: format / lint / typecheck / test / build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node.js のバージョンは .node-version で固定する。latest にすると、
+      # Node.js の更新でいきなり CI が壊れ、検証したのと違うバージョンで
+      # 本番の成果物が作られうる。deploy.yml も同じファイルを読む。
+      - name: setup node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: install
+        run: npm ci
+
+      - name: check format
+        run: npm run format:check
+
+      - name: lint
+        run: npm run lint
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: test
+        run: npm test
+
+      # README を取得して内容を生成する段（仕様書 7.2 の 5）は、build の実装
+      # （仕様書 11.2）と一緒にこの手前へ足す。表示テスト（同 8）は空間の実装
+      # （仕様書 11.3）と一緒に最後へ足す。
+      - name: build
+        run: npm run build
+
+      - name: check script size
+        run: npm run check-size
