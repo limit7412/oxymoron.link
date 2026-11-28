@@ -1,0 +1,55 @@
+# README の更新をサイトへ反映する（仕様書 7.5）。
+#
+# サイトの内容は 2 つの README から作る。README を編集しただけでは
+# このリポジトリに push が起きないので、定期的に確かめて、変わっていれば
+# master の内容で prod へ出し直す。
+#
+# README のあるリポジトリの側には何も置かない。あちらから起こす形にすると、
+# このリポジトリのワークフローを起こせる長い寿命のトークンを、あちらの
+# Secrets へ置くことになる。そのかわり、反映までに最長で 1 時間かかる。
+# 急ぐときは deploy.yml を手で流す。
+
+name: readme sync
+
+on:
+  # 毎時 0 分は GitHub Actions の混む時刻で、起動が遅れやすいので外す。
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check readme
+    # 配信中のページが build-info.json を出すようになるまでは動かさない。
+    # build の実装（仕様書 11.2）を prod へ出したあとで、変数を true にする。
+    if: ${{ vars.README_SYNC_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: compare readme versions
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: https://oxymoron.link
+        run: .github/scripts/readme-changed.sh limit7412/limit7412 limit7412/curriculum_vitae
+
+  deploy:
+    name: deploy
+    needs: check
+    if: ${{ needs.check.outputs.changed == 'true' }}
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      stack: prod
+    secrets: inherit

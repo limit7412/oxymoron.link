@@ -1,0 +1,16 @@
+# 応答ヘッダー（仕様書 5.3）。
+#
+# このファイルは配信物に含めない。infra/src/site.ts が読み、Worker のアセット設定として渡す。
+# dev スタックでは、同じ場所で X-Robots-Tag: noindex が足される。
+# 書式は Cloudflare の _headers と同じである。
+# https://developers.cloudflare.com/workers/static-assets/headers/
+
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  Permissions-Policy: xr-spatial-tracking=(self), camera=(), microphone=(), geolocation=()
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Vite が出すアセットはファイル名に内容のハッシュが入るので、長く持たせてよい。
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

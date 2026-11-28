@@ -1,0 +1,4 @@
+# スクリプトは bash で動かすので、LF で取り出す。
+# Windows で core.autocrlf=true のまま clone すると CRLF へ変換され、
+# shebang の解釈が `bash\r` になって実行できなくなる。
+*.sh text eol=lf
