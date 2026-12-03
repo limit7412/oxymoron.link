@@ -1,0 +1,167 @@
+import {
+  BufferGeometry,
+  Line,
+  LineBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  Ray,
+  SphereGeometry,
+  Vector3,
+  type WebGLRenderer,
+} from "three";
+import type { ReferenceSpaceKind } from "./models";
+
+// VR セッションの開始と終了。
+export interface XrSessionRepository {
+  // 端末が immersive-vr に対応しているかを返す。
+  supported(): Promise<boolean>;
+  // セッションを始め、使えた基準空間の種類を返す。
+  // onEnd は、セッションが終わったときに 1 回だけ呼ばれる。
+  // 利用者がヘッドセットの側で終了した場合も含む。
+  start(onEnd: () => void): Promise<ReferenceSpaceKind>;
+  // セッションを終える。入っていなければ何もしない。
+  end(): Promise<void>;
+}
+
+// コントローラーの入力。
+export interface XrInputRepository {
+  // 繋がっているコントローラーの光線を、ワールド座標で返す。
+  rays(): readonly Ray[];
+  // トリガーが引かれて離されたときに、そのコントローラーの光線を渡す。
+  onSelect(listener: (ray: Ray) => void): void;
+}
+
+// 光線の線の長さ（m）。当たり判定の距離はこの長さで制限しない。
+const RAY_LENGTH = 3;
+const RAY_COLOR = 0xd8e0f0;
+
+// Three.js の WebXRManager を通した XrSessionRepository 実装。
+//
+// 特定の端末に依存する機能は要求しない。必須の機能は無く、local-floor だけを
+// 任意の機能として要求する。
+export class WebXrSessionRepository implements XrSessionRepository {
+  readonly #xr: XRSystem | undefined;
+  readonly #renderer: WebGLRenderer;
+  #session: XRSession | undefined;
+
+  constructor(xr: XRSystem | undefined, renderer: WebGLRenderer) {
+    this.#xr = xr;
+    this.#renderer = renderer;
+  }
+
+  async supported(): Promise<boolean> {
+    if (!this.#xr) return false;
+    try {
+      return await this.#xr.isSessionSupported("immersive-vr");
+    } catch {
+      // Permissions-Policy で止められている場合は例外になる。入れないことに変わりはない。
+      return false;
+    }
+  }
+
+  async start(onEnd: () => void): Promise<ReferenceSpaceKind> {
+    if (!this.#xr) throw new Error("この環境には WebXR が無い");
+
+    // requestSession は利用者の操作の中で呼ぶ必要があるので、これより前で待たない。
+    const session = await this.#xr.requestSession("immersive-vr", {
+      optionalFeatures: ["local-floor"],
+    });
+
+    // 終了は、セッションの end ではなく Three.js の sessionend で受ける。
+    // sessionend は、Three.js が描画の大きさを元へ戻し終えてから届く。
+    // end を直接受けると、戻る前に呼ばれ、受けた側がウィンドウに合わせ直しても上書きされる。
+    const manager = this.#renderer.xr;
+    let ended = false;
+    const onSessionEnd = () => {
+      manager.removeEventListener("sessionend", onSessionEnd);
+      ended = true;
+      this.#session = undefined;
+      onEnd();
+    };
+
+    try {
+      const kind = await referenceSpaceKind(session);
+      manager.setReferenceSpaceType(kind);
+      manager.addEventListener("sessionend", onSessionEnd);
+      await manager.setSession(session);
+      // 準備を待つあいだに終わっていたら、始まったことにしない。
+      if (ended) throw new Error("VR セッションが開始の途中で終わった");
+      this.#session = session;
+      return kind;
+    } catch (error) {
+      // 始めたセッションを残すと、端末は VR に入ったままになる。
+      // すでに終わっているセッションでは end が失敗するが、それは無視してよい。
+      await session.end().catch(() => {});
+      manager.removeEventListener("sessionend", onSessionEnd);
+      throw error;
+    }
+  }
+
+  async end(): Promise<void> {
+    await this.#session?.end();
+  }
+}
+
+// local-floor が使えるかを、実際に要求して確かめる。
+// 使えない端末では local へ落とす。local は immersive のセッションで必ず使える。
+async function referenceSpaceKind(session: XRSession): Promise<ReferenceSpaceKind> {
+  try {
+    await session.requestReferenceSpace("local-floor");
+    return "local-floor";
+  } catch {
+    return "local";
+  }
+}
+
+// Three.js の WebXRManager を通した XrInputRepository 実装。
+//
+// コントローラーは左右の 2 本を同じに扱う。見た目は光線と手元の印だけを自前で描き、
+// コントローラーの 3D モデルは読み込まない（仕様書 4.5）。
+export class WebXrInputRepository implements XrInputRepository {
+  readonly #controllers: readonly Object3D[];
+  readonly #listeners: ((ray: Ray) => void)[] = [];
+
+  // parent には、基準空間の原点に置かれたまま動かないものを渡す。
+  constructor(renderer: WebGLRenderer, parent: Object3D) {
+    this.#controllers = [0, 1].map((index) => {
+      // 繋がっていないあいだは Three.js が visible を false にする。
+      const controller = renderer.xr.getController(index);
+      controller.add(rayLine(), handMark());
+      controller.addEventListener("select", () => {
+        const ray = rayOf(controller);
+        for (const listener of this.#listeners) listener(ray);
+      });
+      parent.add(controller);
+      return controller;
+    });
+  }
+
+  rays(): readonly Ray[] {
+    return this.#controllers.filter((controller) => controller.visible).map(rayOf);
+  }
+
+  onSelect(listener: (ray: Ray) => void): void {
+    this.#listeners.push(listener);
+  }
+}
+
+// コントローラーの位置と向きから光線を作る。向きは、コントローラーの -Z である。
+function rayOf(controller: Object3D): Ray {
+  controller.updateWorldMatrix(true, false);
+  const origin = new Vector3().setFromMatrixPosition(controller.matrixWorld);
+  const direction = new Vector3(0, 0, -1).transformDirection(controller.matrixWorld);
+  return new Ray(origin, direction);
+}
+
+function rayLine(): Line {
+  const geometry = new BufferGeometry().setFromPoints([
+    new Vector3(0, 0, 0),
+    new Vector3(0, 0, -RAY_LENGTH),
+  ]);
+  return new Line(geometry, new LineBasicMaterial({ color: RAY_COLOR }));
+}
+
+function handMark(): Mesh {
+  return new Mesh(new SphereGeometry(0.015, 8, 6), new MeshBasicMaterial({ color: RAY_COLOR }));
+}
