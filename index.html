@@ -7,9 +7,14 @@
     <meta name="description" content="準備中" />
   </head>
   <body>
+    <!-- 3D の表示。スクリプトが起動できたときだけ出す。 -->
+    <canvas id="stage" hidden></canvas>
     <main>
       <h1>oxymoron.link</h1>
       <p>準備中</p>
+      <!-- 端末が VR に対応しているときだけ、スクリプトが出す。 -->
+      <button id="xr-entry" type="button" hidden>VR で入る</button>
+      <p id="xr-status" role="status"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -7,12 +7,10 @@ export default defineConfig({
     outDir: "dist",
     // 圧縮後の大きさは scripts/check-size.mjs が測るので、Vite の警告には頼らない。
     reportCompressedSize: false,
+    // Three.js を含むチャンクは、圧縮前で既定の警告の基準（500 KB）を超える。
+    chunkSizeWarningLimit: 1000,
   },
   test: {
     include: ["spec/**/*_spec.ts"],
-    // テストが 1 つも無いあいだ CI を落とさないための設定である。
-    // 最初のテストを足したら外す。外さないと、include の書き間違いで
-    // テストが 1 つも走らなくなっても気づけない。
-    passWithNoTests: true,
   },
 });
