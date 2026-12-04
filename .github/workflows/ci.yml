@@ -20,7 +20,7 @@ jobs:
 
       # Node.js のバージョンは .node-version で固定する。latest にすると、
       # Node.js の更新でいきなり CI が壊れ、検証したのと違うバージョンで
-      # 本番の成果物が作られうる。deploy.yml も同じファイルを読む。
+      # 本番の成果物が作られうる。Workers Builds も同じファイルを読む。
       - name: setup node
         uses: actions/setup-node@v7.1.0
         with:
