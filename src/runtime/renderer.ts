@@ -40,3 +40,23 @@ export function startLoop(
 export function stopLoop(renderer: WebGLRenderer): void {
   renderer.setAnimationLoop(null);
 }
+
+// コンテキストが失われてから、戻るのを待つ時間（ミリ秒）。
+const CONTEXT_RESTORE_WAIT = 10_000;
+
+// WebGL のコンテキストが失われたまま戻らないときに、onLost を呼ぶ。
+//
+// 失われてもすぐには呼ばない。PC に繋ぐ VR 機器では、VR に入るときにブラウザが
+// コンテキストを VR 機器の側の GPU へ作り直すことがあり、そのあいだは一度失われてから戻る。
+// 戻ったあとの描画の立て直しは Three.js が行う。
+export function watchContextLoss(canvas: HTMLCanvasElement, onLost: () => void): void {
+  let timer: number | undefined;
+  canvas.addEventListener("webglcontextlost", () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(onLost, CONTEXT_RESTORE_WAIT);
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+  });
+}

@@ -12,6 +12,19 @@ class FakeSessions implements XrSessionRepository {
   failure: Error | undefined;
   started = 0;
   #onEnd: (() => void) | undefined;
+  #onAvailabilityChange: (() => void) | undefined;
+
+  onAvailabilityChange(listener: () => void): void {
+    this.#onAvailabilityChange = listener;
+  }
+
+  // ランタイムの起動や機器の接続で、対応の有無が変わった場合を再現する。
+  async changeAvailability(isSupported: boolean): Promise<void> {
+    this.isSupported = isSupported;
+    this.#onAvailabilityChange?.();
+    // 調べ直しは非同期なので、済むまで待つ。
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 
   async supported(): Promise<boolean> {
     return this.isSupported;
@@ -120,6 +133,30 @@ describe("XrUsecase の出入り", () => {
     expect(xr.state).toBe("unsupported");
     expect(sessions.started).toBe(0);
     expect(changes).toEqual([]);
+  });
+
+  it("ページを開いたあとで機器が使えるようになると、idle になる", async () => {
+    const { xr, sessions, changes } = setup();
+    sessions.isSupported = false;
+    await xr.prepare();
+    await sessions.changeAvailability(true);
+    expect(xr.state).toBe("idle");
+    expect(changes).toEqual([["idle", undefined]]);
+  });
+
+  it("入る前に機器が使えなくなると、unsupported に戻る", async () => {
+    const { xr, sessions } = setup();
+    await xr.prepare();
+    await sessions.changeAvailability(false);
+    expect(xr.state).toBe("unsupported");
+  });
+
+  it("VR に入っているあいだは、機器の変化で状態を変えない", async () => {
+    const { xr, sessions } = setup();
+    await xr.prepare();
+    await xr.enter();
+    await sessions.changeAvailability(false);
+    expect(xr.state).toBe("active");
   });
 
   it("入ると starting を経て active になり、基準空間の種類を伝える", async () => {

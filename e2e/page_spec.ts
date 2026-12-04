@@ -157,3 +157,61 @@ test.describe("配信物", () => {
     for (const sha of Object.values(body.readmes)) expect(sha).toMatch(/^[0-9a-f]{40}$/);
   });
 });
+
+test.describe("PC に繋ぐ VR 機器", () => {
+  test("ページを開いたあとで機器が使えるようになると、VR に入るボタンが出る", async ({ page }) => {
+    // 対応の有無をあとから切り替えられる、偽の navigator.xr を置く。
+    await page.addInitScript(() => {
+      const xr = Object.assign(new EventTarget(), {
+        available: false,
+        isSessionSupported: async () => xr.available,
+      });
+      Object.defineProperty(navigator, "xr", { value: xr, configurable: true });
+    });
+    const errors = await open(page);
+    const button = page.locator("#xr-entry");
+    await expect(page.locator("#panel-nav button").first()).toBeVisible();
+    await expect(button).toBeHidden();
+
+    await page.evaluate(() => {
+      const xr = navigator.xr as unknown as EventTarget & { available: boolean };
+      xr.available = true;
+      xr.dispatchEvent(new Event("devicechange"));
+    });
+    await expect(button).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("WebGL のコンテキストが失われても、戻れば 3D の表示を続ける", async ({ page }) => {
+    const errors = await open(page);
+    const stage = page.locator("#stage");
+    await expect(stage).toBeVisible();
+
+    // VR に入るときにブラウザがコンテキストを作り直す場合を、拡張機能で再現する。
+    const restored = await stage.evaluate(async (canvas: HTMLCanvasElement) => {
+      const extension = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+      if (!extension) return false;
+      const lost = new Promise((resolve) => canvas.addEventListener("webglcontextlost", resolve));
+      extension.loseContext();
+      await lost;
+      // 失われた通知の処理が済んでからでないと、戻す要求は受け付けられない。
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const back = new Promise((resolve) =>
+        canvas.addEventListener("webglcontextrestored", resolve),
+      );
+      extension.restoreContext();
+      await back;
+      return true;
+    });
+    expect(restored).toBe(true);
+
+    await expect(stage).toBeVisible();
+    await expect(page.locator("#list")).toBeHidden();
+    // 戻ったあとも、パネルをクリックして詳細を開ける。
+    const box = await stage.boundingBox();
+    if (!box) throw new Error("3D の表示の大きさが取れない");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.4);
+    await expect(page.locator("#detail")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});

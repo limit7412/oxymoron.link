@@ -10,7 +10,13 @@ import { XrEntry } from "./page/xr_entry";
 import { PortfolioUsecase } from "./portfolio/usecase";
 import { hasWebGl2, prefersReducedMotion, xrSystem } from "./runtime/capability";
 import { watchPointer } from "./runtime/pointer";
-import { createRenderer, fitToWindow, startLoop, stopLoop } from "./runtime/renderer";
+import {
+  createRenderer,
+  fitToWindow,
+  startLoop,
+  stopLoop,
+  watchContextLoss,
+} from "./runtime/renderer";
 import { DIMENSIONS } from "./scene/models";
 import { Stage } from "./scene/repository";
 import { circuitBoard } from "./scene/theme";
@@ -76,6 +82,8 @@ async function boot(): Promise<void> {
 
   const errors = new ErrorUsecase({
     collapse() {
+      // VR の中で畳むと、描画が止まったままセッションだけが残る。先に VR を出る。
+      xr.exit().catch((error: unknown) => console.error(error));
       stopLoop(renderer);
       page.disableSpatial();
       entry.hide();
@@ -103,9 +111,9 @@ async function boot(): Promise<void> {
     });
 
     window.addEventListener("resize", () => fitToWindow(renderer, stage.camera));
-    // WebGL のコンテキストが失われたら、一覧表示へ落とす（仕様書 4.6）。
-    canvas.addEventListener("webglcontextlost", () => {
-      errors.fallBack(new Error("WebGL のコンテキストが失われた"));
+    // WebGL のコンテキストが失われたまま戻らなければ、一覧表示へ落とす（仕様書 4.6）。
+    watchContextLoss(canvas, () => {
+      errors.fallBack(new Error("WebGL のコンテキストが失われたまま戻らない"));
     });
 
     show("spatial");
