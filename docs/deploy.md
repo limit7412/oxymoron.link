@@ -135,13 +135,14 @@ Worker の Settings → Builds → Deploy Hooks で、ブランチ `master` の 
 ## Pulumi と GitHub Actions のデプロイから移るとき
 
 以前は、Pulumi で `dev` と `prod` の 2 つの Worker を作り、GitHub Actions から出していた。
+いまの Worker（`qazx7412-oxymoron-link`）は、それとは別に作って繋いだものである。
 その構成のために置いたものが残っていれば、次のとおり片付ける。
 繋ぎ直しが済み、Workers Builds から本番へ出せることを確かめてから行う。
 
 | 置いてあるもの | どうするか |
 | --- | --- |
-| `dev` の Worker（`qazx7412-oxymoron-link-dev`） | 消す。役目は Preview が引き継ぐ |
-| Pulumi Cloud のスタック `dev` と `prod` | 消す。`prod` は、Worker を残したまま、スタックだけを消す |
+| 以前の Worker（`qazx7412-oxymoron-link-dev`、`qazx7412-oxymoron-link-prod`） | 消す。`dev` の役目は Preview が、`prod` の役目はいまの Worker が引き継ぐ |
+| Pulumi Cloud のスタック `dev` と `prod` | 消す |
 | Pulumi Cloud の、このリポジトリのための認可ポリシー | 消す |
 | GitHub の Secrets `CLOUDFLARE_API_TOKEN`、`PULUMI_CONFIG_PASSPHRASE` | 消す |
 | Cloudflare の、デプロイ用に作った API トークン | 失効させる |
@@ -149,9 +150,7 @@ Worker の Settings → Builds → Deploy Hooks で、ブランチ `master` の 
 | GitHub の environment `dev` と `prod` | 消す |
 | ブランチ保護の required に入れた `infra-ci.yml` の検査 | 外す。残すと、どのプルリクエストもマージできなくなる |
 
-**`prod` のスタックを `pulumi destroy` で消さない。**
-本番の Worker ごと消える。
-消すのは Pulumi の状態だけである。
+以前の Worker を消すのは、いまの Worker の URL でページが見えることを確かめてからにする。
 
 ## ドメインを切り替える
 
