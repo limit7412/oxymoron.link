@@ -6,9 +6,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-// 上限（KB）。仕様書の目標は 200 KB 前後で、Three.js を組み込んだ最小構成を
-// 実測してから確定する。それまでの仮の値である。
-const LIMIT_KB = 250;
+// 上限（KB）。仕様書の目標は 200 KB 前後である。
+// パネルの並びと VR の操作まで入れた時点の実測は 143 KB だった。
+const LIMIT_KB = 200;
 
 const dir = join("dist", "assets");
 const files = readdirSync(dir).filter((name) => name.endsWith(".js"));

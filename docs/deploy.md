@@ -82,6 +82,19 @@ Preview には Wrangler 4.135.0 以降が要る。
 Node.js は `.node-version` で固定してあり、CI と同じファイルである。
 Workers Builds がこのファイルのとおりの Node.js で動くかは、最初のビルドのログで確かめる。
 
+## ビルドのときの README の取得
+
+`npm run build` は、2 つの README を GitHub から取得して内容を作る（`build/main.ts`）。
+取得か検証に失敗すればビルドが失敗し、配信中のページは前回の内容のまま残る。
+
+取得には GitHub の API を使う。
+Workers Builds にはトークンを渡していないので、API の回数の制限は、ビルドが動く IP アドレスごとに数えられる。
+この IP アドレスは他の利用者と共有されるので、制限に当たることがある。
+当たったときは、`raw.githubusercontent.com` から本文を取得する経路へ切り替わり、ビルドは続く。
+
+API だけで取得させたい場合は、Worker の Settings → Builds の変数に `GITHUB_TOKEN` を置く。
+公開リポジトリを読むだけなので、権限を何も付けないトークンで足りる。
+
 ## 手元から確かめる
 
 `dist/` に何が入り、Wrangler がそれをどう読むかは、出さずに確かめられる。
@@ -135,13 +148,13 @@ Worker の Settings → Builds → Deploy Hooks で、ブランチ `master` の 
 ## Pulumi と GitHub Actions のデプロイから移るとき
 
 以前は、Pulumi で `dev` と `prod` の 2 つの Worker を作り、GitHub Actions から出していた。
-その構成のために置いたものが残っていれば、次のとおり片付ける。
-繋ぎ直しが済み、Workers Builds から本番へ出せることを確かめてから行う。
+いまの Worker（`qazx7412-oxymoron-link`）は、それらとは別に作って、リポジトリを繋いだものである。
+以前の構成のために置いたものが残っていれば、次のとおり片付ける。
 
 | 置いてあるもの | どうするか |
 | --- | --- |
-| `dev` の Worker（`qazx7412-oxymoron-link-dev`） | 消す。役目は Preview が引き継ぐ |
-| Pulumi Cloud のスタック `dev` と `prod` | 消す。`prod` は、Worker を残したまま、スタックだけを消す |
+| 以前の Worker（`qazx7412-oxymoron-link-dev` と `qazx7412-oxymoron-link-prod`） | どちらも消す。役目は、いまの Worker とその Preview が引き継ぐ |
+| Pulumi Cloud のスタック `dev` と `prod` | 消す |
 | Pulumi Cloud の、このリポジトリのための認可ポリシー | 消す |
 | GitHub の Secrets `CLOUDFLARE_API_TOKEN`、`PULUMI_CONFIG_PASSPHRASE` | 消す |
 | Cloudflare の、デプロイ用に作った API トークン | 失効させる |
@@ -149,9 +162,8 @@ Worker の Settings → Builds → Deploy Hooks で、ブランチ `master` の 
 | GitHub の environment `dev` と `prod` | 消す |
 | ブランチ保護の required に入れた `infra-ci.yml` の検査 | 外す。残すと、どのプルリクエストもマージできなくなる |
 
-**`prod` のスタックを `pulumi destroy` で消さない。**
-本番の Worker ごと消える。
-消すのは Pulumi の状態だけである。
+**以前の Worker を消すのは、いまの Worker の URL でページが見えることを確かめてからにする。**
+先に消すと、確かめるあいだ、どの URL でもページが見えなくなる。
 
 ## ドメインを切り替える
 

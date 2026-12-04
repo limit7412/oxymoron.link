@@ -13,7 +13,7 @@
 
   // Cloudflare の側の Worker の名前と揃える。違っているとビルドが失敗する。
   // 一度出したあとで変えると、別の Worker になり、workers.dev の URL も変わる。
-  "name": "qazx7412-oxymoron-link-prod",
+  "name": "qazx7412-oxymoron-link",
 
   "compatibility_date": "2026-11-01",
 

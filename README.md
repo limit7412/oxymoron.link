@@ -8,16 +8,23 @@ VR 機器で開くと没入表示に入れるポートフォリオを、WebXR �
 
 仕様書は [#1](https://github.com/limit7412/oxymoron.link/issues/1) にある。
 
-**いまあるのは、基盤と、VR に入れることを確かめるための仮の空間である。**
-ページを開くと立方体が 1 つ表示され、VR 機器では「VR で入る」のボタンから没入表示に入り、コントローラーの光線で立方体を選べる。
-ポートフォリオの内容はまだ無い。実装は仕様書の 11 章の順に足す。
+載せる内容は、[limit7412/limit7412](https://github.com/limit7412/limit7412) と [limit7412/curriculum_vitae](https://github.com/limit7412/curriculum_vitae) の README から、ビルドのときに作る。
+同じ内容を、環境に応じて 3 つの形で出す。
+
+| 表示 | 条件 | 見え方 |
+| --- | --- | --- |
+| VR 表示 | 端末が `immersive-vr` に対応している | パネルに囲まれた空間に入り、コントローラーの光線で選ぶ |
+| 通常表示 | WebGL2 が使える | ページ内の 3D 空間を、ドラッグで見回す |
+| 一覧表示 | 上のどちらも使えない、または利用者が選んだ | HTML の一覧として読む |
 
 ## 何がどこにあるか
 
 | 場所 | 何 |
 | --- | --- |
-| `src/` | ブラウザで動くコード。構成は `docs/architecture.md` |
-| `spec/` | 単体テスト。`src/` と同じ並びで置く |
+| `src/` | ブラウザで動くコードと、README の解析。構成は `docs/architecture.md` |
+| `build/` | ビルドのときに README から内容を生成するコード |
+| `spec/` | 単体テスト。`src/` と `build/` の並びに合わせて置く |
+| `e2e/` | ブラウザで動かす表示テスト |
 | `public/` | そのまま配信するファイル |
 | `public/_headers` | 応答ヘッダーの定義。Wrangler がアセットと一緒に読み、ファイルそのものは配信されない |
 | `scripts/` | 検査に使うスクリプト |
@@ -33,6 +40,10 @@ npm ci
 npm run dev
 ```
 
+起動のときに 2 つの README を GitHub の API から取得し、`.cache/readme/` に置く。
+次の起動からは置いてあるものを使うので、README を取り直すときはこのディレクトリを消す。
+取得の回数の制限に当たる場合は、環境変数 `GITHUB_TOKEN` にトークンを入れる。
+
 VR 機器が無い環境では「VR で入る」のボタンは出ない。
 PC のブラウザで VR の表示を確かめるときは、WebXR のエミュレーターの拡張機能を使う。
 
@@ -47,9 +58,12 @@ npm run typecheck
 npm test
 npm run build
 npm run check-size
+npx playwright install chromium
+npm run e2e
 ```
 
 整形は `npm run format` で直せる。
+`npm run e2e` は `dist/` を配信して確かめるので、先に `npm run build` を流す。
 
 ## どの契機でどこへ出すか
 

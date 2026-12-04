@@ -20,7 +20,7 @@ export class XrEntry {
     this.#button.hidden = state === "unsupported";
     this.#button.disabled = state === "starting";
     // 終了のボタンは、PC に繋いだ VR 機器で、PC の画面の側から出るために使う。
-    // VR の中から出る操作は、空間の実装（仕様書 11.3）で置く。
+    // VR の中から出る操作は、空間の側にある（scene/repository.ts）。
     this.#button.textContent = state === "active" ? "VR を終了" : "VR で入る";
     if (state !== "idle") this.#status.textContent = "";
   }

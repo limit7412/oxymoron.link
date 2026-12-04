@@ -30,6 +30,8 @@ export interface XrInputRepository {
   rays(): readonly Ray[];
   // トリガーが引かれて離されたときに、そのコントローラーの光線を渡す。
   onSelect(listener: (ray: Ray) => void): void;
+  // 頭の高さ（m）を、基準空間の原点から測って返す。端末が姿勢を出すまでは undefined を返す。
+  headHeight(): number | undefined;
 }
 
 // 光線の線の長さ（m）。当たり判定の距離はこの長さで制限しない。
@@ -119,11 +121,13 @@ async function referenceSpaceKind(session: XRSession): Promise<ReferenceSpaceKin
 // コントローラーは左右の 2 本を同じに扱う。見た目は光線と手元の印だけを自前で描き、
 // コントローラーの 3D モデルは読み込まない（仕様書 4.5）。
 export class WebXrInputRepository implements XrInputRepository {
+  readonly #renderer: WebGLRenderer;
   readonly #controllers: readonly Object3D[];
   readonly #listeners: ((ray: Ray) => void)[] = [];
 
   // parent には、基準空間の原点に置かれたまま動かないものを渡す。
   constructor(renderer: WebGLRenderer, parent: Object3D) {
+    this.#renderer = renderer;
     this.#controllers = [0, 1].map((index) => {
       // 繋がっていないあいだは Three.js が visible を false にする。
       const controller = renderer.xr.getController(index);
@@ -143,6 +147,15 @@ export class WebXrInputRepository implements XrInputRepository {
 
   onSelect(listener: (ray: Ray) => void): void {
     this.#listeners.push(listener);
+  }
+
+  headHeight(): number | undefined {
+    const manager = this.#renderer.xr;
+    const space = manager.getReferenceSpace();
+    if (!manager.isPresenting || !space) return undefined;
+    // getFrame は、XR のフレームの外では値を持たない。
+    const frame = manager.getFrame() as XRFrame | null;
+    return frame?.getViewerPose(space)?.transform.position.y;
   }
 }
 

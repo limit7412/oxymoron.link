@@ -42,11 +42,21 @@ jobs:
       - name: test
         run: npm test
 
-      # README を取得して内容を生成する段（仕様書 7.2 の 5）は、build の実装
-      # （仕様書 11.2）と一緒にこの手前へ足す。表示テスト（同 8）は空間の実装
-      # （仕様書 11.3）と一緒に最後へ足す。
+      # README を取得して内容を生成する段（仕様書 7.2 の 5）は、Vite のビルドの中で動く
+      # （build/main.ts）。README の見出しを変えて解析が壊れた場合は、ここで落ちる。
+      # トークンは、GitHub の API の回数の制限を緩めるために渡す。
       - name: build
         run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: check script size
         run: npm run check-size
+
+      # 表示テスト（仕様書 8.2）。ブラウザのバージョンは、package.json で固定した
+      # @playwright/test が決める。
+      - name: install browser
+        run: npx playwright install --with-deps chromium
+
+      - name: e2e
+        run: npm run e2e

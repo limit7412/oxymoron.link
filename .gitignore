@@ -6,8 +6,7 @@ node_modules/
 # Wrangler が手元に置く状態
 /.wrangler/
 
-# ビルドのときに README から生成するもの（仕様書 3.6）と、取得した README のキャッシュ。
-/src/snapshot/generated/
+# ビルドのときに取得した README のキャッシュ（仕様書 3.2）。
 /.cache/
 
 # テストの出力
