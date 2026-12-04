@@ -1,13 +1,13 @@
 /* 色は、空間のテーマ（src/scene/theme.ts）の回路基板に合わせてある。 */
 :root {
   color-scheme: dark;
-  --background: #0b1020;
-  --face: #101b33;
-  --face-focused: #182a4b;
-  --trace: #35d49a;
+  --background: #05070a;
+  --face: #0b0e13;
+  --face-focused: #141c2a;
+  --trace: #3ea6ff;
   --active: #ffb347;
   --text: #d8e0f0;
-  --muted: #7f8fae;
+  --muted: #7c8798;
   font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
   line-height: 1.7;
 }
@@ -252,7 +252,7 @@ button:disabled {
 }
 
 #detail::backdrop {
-  background: rgb(5 8 16 / 70%);
+  background: rgb(0 0 0 / 70%);
 }
 
 #detail header {

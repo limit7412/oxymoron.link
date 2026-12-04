@@ -3,7 +3,7 @@ import type { Dimensions, Theme } from "./models";
 
 // 回路基板のテーマ（仕様書 2.5）。
 //
-// 濃紺の空間の床に、配線が光の線として走る。色は実機での見え方で確定する。
+// 黒に近い空間の床に、青い配線が光の線として走る。色は実機での見え方で確定する。
 
 // 床の格子の広さ（m）と、目の間隔（m）。
 const FLOOR_SIZE = 12;
@@ -14,15 +14,15 @@ const RING_CORNERS = 8;
 
 export const circuitBoard: Theme = {
   palette: {
-    background: "#0b1020",
-    floor: "#16283f",
-    trace: "#35d49a",
+    background: "#05070a",
+    floor: "#111822",
+    trace: "#3ea6ff",
     active: "#ffb347",
-    face: "#101b33",
-    faceFocused: "#182a4b",
+    face: "#0b0e13",
+    faceFocused: "#141c2a",
     text: "#d8e0f0",
-    head: "#35d49a",
-    muted: "#7f8fae",
+    head: "#3ea6ff",
+    muted: "#7c8798",
   },
   font: '"Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif',
   pulseSpeed: 1.6,
