@@ -8,6 +8,7 @@ import {
   ReadmeProfileRepository,
 } from "../src/readme/repository";
 import { renderHead, renderList } from "./html";
+import { TRACKS } from "./site";
 
 // ビルド側の composition root（仕様書 3.1）。
 //
@@ -42,7 +43,8 @@ function readmeRepository(): ReadmeRepository {
 
 async function generate(): Promise<Generated> {
   const profiles = new ReadmeProfileRepository(readmeRepository());
-  const profile = await profiles.load();
+  // README から作った内容に、このサイトが独自に持つ内容を足す。
+  const profile: Profile = { ...(await profiles.load()), tracks: TRACKS };
   return { profile, panels: buildPanels(profile), versions: profiles.versions };
 }
 

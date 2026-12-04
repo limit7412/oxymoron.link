@@ -56,11 +56,28 @@ describe("renderList", () => {
   });
 
   it("開いたタグと閉じたタグの数が合う", () => {
-    for (const tag of ["ul", "li", "section", "h3", "h4"]) {
+    for (const tag of ["ul", "li", "section", "h3", "h4", "div", "iframe"]) {
       const opened = html.match(new RegExp(`<${tag}[ >]`, "g"))?.length ?? 0;
       const closed = html.match(new RegExp(`</${tag}>`, "g"))?.length ?? 0;
       expect([tag, opened]).toEqual([tag, closed]);
     }
+  });
+});
+
+describe("renderList の埋め込み", () => {
+  it("楽曲の節に、YouTube のプレイヤーを出す", () => {
+    expect(html).toContain(
+      '<iframe src="https://www.youtube-nocookie.com/embed/abcDEF_-123" title="見本の曲 &lt;1&gt;" loading="lazy"',
+    );
+    expect(html.match(/<iframe /g)).toHaveLength(1);
+  });
+
+  it("動画の ID が不正なら失敗する", () => {
+    const profile = {
+      ...PROFILE,
+      tracks: [{ title: "x", channel: "y", youtubeId: 'a"onload="x' }],
+    };
+    expect(() => renderList(profile, buildPanels(profile))).toThrow("YouTube の動画の ID");
   });
 });
 

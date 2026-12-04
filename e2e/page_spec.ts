@@ -10,6 +10,10 @@ async function open(page: Page): Promise<string[]> {
     if (message.type() === "error") errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(String(error)));
+  // 埋め込みのプレイヤーは、空の応答に差し替える。YouTube の応答に結果が左右されないようにする。
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>player</title>" }),
+  );
   await page.goto("/");
   return errors;
 }
@@ -62,6 +66,24 @@ test.describe("通常表示", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(second).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test("最後のパネルの詳細に、楽曲のプレイヤーが出て、閉じると消える", async ({ page }) => {
+    const errors = await open(page);
+    const last = page.locator("#panel-nav button").last();
+    await expect(last).toBeVisible();
+    await last.click();
+    const dialog = page.locator("#detail");
+    await expect(dialog).toBeVisible();
+    const player = dialog.locator("iframe");
+    await expect(player).toBeVisible();
+    await expect(player).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+
+    await page.locator("#detail-close").click();
+    await expect(dialog).toBeHidden();
+    // 閉じたあとも再生が続かないよう、プレイヤーごと捨てている。
+    await expect(player).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

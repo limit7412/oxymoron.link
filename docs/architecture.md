@@ -21,7 +21,7 @@ README の解析に使うコードとライブラリは、配信物に含めな�
 src/
   main.ts                    ブラウザ側の composition root
   portfolio/                 中立のコンテキスト（他のコンテキストに依存しない）
-    models.ts                  Profile と、その部品（作品、分類、経歴、スキル、アカウント、記事）。Panel、Pointed、状態
+    models.ts                  Profile と、その部品（作品、分類、経歴、スキル、アカウント、記事、楽曲）。Panel、Pointed、状態
     repository.ts              ProfileRepository（取得元の抽象）、PanelView（表示先の抽象）
     panels.ts                  Profile から Panel の並びを組み立てる
     usecase.ts                 選択と「あとで開く」の状態を持ち、表示先へ渡す
@@ -56,6 +56,7 @@ src/
 build/
   main.ts                    ビルド側の composition root。Vite のプラグインとして動く
   html.ts                    一覧表示の HTML とメタ情報の生成
+  site.ts                    README に無く、このサイトが独自に持つ内容（楽曲）
 spec/                        src と build の並びに合わせて置く単体テスト（<名前>_spec.ts）
 e2e/                         ブラウザで動かす表示テスト
 ```
@@ -67,7 +68,7 @@ README からページの内容を作る処理は、Vite のプラグイン（`b
 
 1. `readme/repository` が 2 つの README を GitHub の API から取得する。
 2. `readme/parser` が Markdown を見出しの木へ直す。
-3. `readme/usecase` が見出しの木から `Profile` を組み立て、検証する。
+3. `readme/usecase` が見出しの木から `Profile` を組み立て、検証する。`build/main` が、README に無い楽曲（`build/site.ts`）をそこへ足す。
 4. `portfolio/panels` が `Profile` から `Panel` の並びを作る。
 5. `build/html` が一覧表示の HTML とメタ情報を作り、`index.html` の目印（`<!--portfolio:list-->` と `<!--portfolio:head-->`）と置き換える。
 

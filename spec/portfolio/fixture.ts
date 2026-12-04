@@ -59,4 +59,5 @@ export const PROFILE: Profile = {
       ],
     },
   ],
+  tracks: [{ title: "見本の曲 <1>", channel: "見本チャンネル", youtubeId: "abcDEF_-123" }],
 };

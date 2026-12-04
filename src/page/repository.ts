@@ -153,6 +153,8 @@ export class PageView implements PanelView {
     const opened = state.opened;
     if (!opened || this.#immersive) {
       if (this.#dialog.open) this.#dialog.close();
+      // 中身を捨てる。埋め込みのプレイヤーが、閉じたあとも再生を続けないようにするためである。
+      this.#dialogBody.replaceChildren();
       return;
     }
     const detail = this.#list.querySelector(

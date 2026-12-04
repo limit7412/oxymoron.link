@@ -12,7 +12,7 @@ function works(count: number): Work[] {
 }
 
 describe("buildPanels の並び", () => {
-  it("自己紹介、スキル、経歴、作品（分類ごと）、記事の順に並べる", () => {
+  it("自己紹介、スキル、経歴、作品（分類ごと）、記事、楽曲の順に並べる", () => {
     const panels = buildPanels(PROFILE);
     expect(panels.map((panel) => [panel.id, panel.kind, panel.title])).toEqual([
       ["about", "about", "見本 太郎"],
@@ -21,12 +21,13 @@ describe("buildPanels の並び", () => {
       ["works-1", "works", "Bots"],
       ["works-2", "works", "Other"],
       ["articles", "articles", "ブログ"],
+      ["music", "music", "楽曲"],
     ]);
   });
 
-  it("正面に自己紹介、左へスキルと経歴、右へ作品と記事を置く", () => {
+  it("正面に自己紹介、左へスキルと経歴、右へ作品、記事、楽曲を置く", () => {
     const panels = buildPanels(PROFILE);
-    expect(panels.map((panel) => panel.hint.slot)).toEqual([0, -1, -2, 1, 2, 3]);
+    expect(panels.map((panel) => panel.hint.slot)).toEqual([0, -1, -2, 1, 2, 3, 4]);
     expect(panels[0]?.hint.emphasis).toBe("primary");
   });
 
@@ -54,6 +55,33 @@ describe("buildPanels の並び", () => {
   it("記事が無ければ、記事のパネルを作らない", () => {
     const panels = buildPanels({ ...PROFILE, articles: [] });
     expect(panels.some((panel) => panel.kind === "articles")).toBe(false);
+    // 楽曲は、記事が空いた位置へ詰める。
+    expect(panels.find((panel) => panel.id === "music")?.hint.slot).toBe(3);
+  });
+
+  it("楽曲が無ければ、楽曲のパネルを作らない", () => {
+    const panels = buildPanels({ ...PROFILE, tracks: [] });
+    expect(panels.some((panel) => panel.kind === "music")).toBe(false);
+  });
+});
+
+describe("buildPanels の楽曲", () => {
+  const music = buildPanels(PROFILE).find((panel) => panel.id === "music");
+
+  it("題を、視聴ページへのリンクにする", () => {
+    expect(music?.links).toEqual([
+      { label: "見本の曲 <1>", url: "https://www.youtube.com/watch?v=abcDEF_-123" },
+    ]);
+  });
+
+  it("埋め込みを持つ", () => {
+    expect(music?.embeds).toEqual([{ kind: "youtube", id: "abcDEF_-123", title: "見本の曲 <1>" }]);
+  });
+
+  it("ほかのパネルは、埋め込みを持たない", () => {
+    for (const panel of buildPanels(PROFILE)) {
+      if (panel.id !== "music") expect(panel.embeds).toEqual([]);
+    }
   });
 });
 

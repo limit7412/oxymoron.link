@@ -1,5 +1,6 @@
 import type {
   DetailRow,
+  Embed,
   Entry,
   FaceLine,
   Link,
@@ -14,8 +15,8 @@ import { plain } from "./models";
 
 // Profile から Panel の並びを組み立てる（仕様書 2.4）。
 //
-// パネルは 1 つの話題に 1 枚で、自己紹介、スキル、経歴、作品（分類ごとに 1 枚）、記事の順に並べる。
-// 位置のヒントは、正面に自己紹介、利用者から見て左へスキルと経歴、右へ作品と記事とする。
+// パネルは 1 つの話題に 1 枚で、自己紹介、スキル、経歴、作品（分類ごとに 1 枚）、記事、楽曲の順に並べる。
+// 位置のヒントは、正面に自己紹介、利用者から見て左へスキルと経歴、右へ作品、記事、楽曲とする。
 
 // 面に出す行数の上限。超える分は、先頭の数件と残りの件数に置き換える。
 export const FACE_LINES = 8;
@@ -26,10 +27,19 @@ export function buildPanels(profile: Profile): Panel[] {
     panels.push(worksPanel(category, index));
   });
   // 記事が 1 件も無ければ、記事のパネルは作らない。
+  let slot = profile.categories.length + 1;
   if (profile.articles.length > 0) {
-    panels.push(articlesPanel(profile, profile.categories.length + 1));
+    panels.push(articlesPanel(profile, slot));
+    slot += 1;
   }
+  // 楽曲も同じく、1 件も無ければ作らない。
+  if (profile.tracks.length > 0) panels.push(musicPanel(profile, slot));
   return panels;
+}
+
+// YouTube の視聴ページの URL。
+export function youtubeUrl(id: string): string {
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 }
 
 interface Draft {
@@ -39,11 +49,17 @@ interface Draft {
   title: string;
   face: FaceLine[];
   detail: DetailRow[];
+  embeds?: Embed[];
   hint: PanelHint;
 }
 
 function panel(draft: Draft): Panel {
-  return { ...draft, face: fitFace(draft.face), links: collectLinks(draft.detail) };
+  return {
+    ...draft,
+    face: fitFace(draft.face),
+    links: collectLinks(draft.detail),
+    embeds: draft.embeds ?? [],
+  };
 }
 
 function aboutPanel(profile: Profile): Panel {
@@ -148,6 +164,34 @@ function articlesPanel(profile: Profile, slot: number): Panel {
         return { kind: "item", depth: 0, text: [{ text: article.label, url: article.url }] };
       }),
     ]),
+    hint: { slot, emphasis: "normal" },
+  });
+}
+
+function musicPanel(profile: Profile, slot: number): Panel {
+  return panel({
+    id: "music",
+    kind: "music",
+    label: "音楽",
+    title: "楽曲",
+    face: profile.tracks.flatMap((track): FaceLine[] => [
+      { text: track.title, tone: "body", wrap: true },
+      { text: track.channel, tone: "muted" },
+    ]),
+    // 題を視聴ページへのリンクにする。埋め込みを出せない VR でも、ここから辿れる。
+    detail: profile.tracks.flatMap((track): DetailRow[] => [
+      {
+        kind: "heading",
+        level: 1,
+        text: [{ text: track.title, url: youtubeUrl(track.youtubeId) }],
+      },
+      { kind: "item", depth: 0, text: [{ text: track.channel }] },
+    ]),
+    embeds: profile.tracks.map((track) => ({
+      kind: "youtube",
+      id: track.youtubeId,
+      title: track.title,
+    })),
     hint: { slot, emphasis: "normal" },
   });
 }

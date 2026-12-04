@@ -28,6 +28,7 @@ function panel(detail: DetailRow[], links: Link[] = []): Panel {
     face: [],
     detail,
     links,
+    embeds: [],
     hint: { slot: 1, emphasis: "normal" },
   };
 }

@@ -49,6 +49,8 @@ export function buildProfile(profile: MdSection, curriculumVitae: MdSection): Pr
     career: readCareer(curriculumVitae),
     categories: readCategories(profile),
     articles: readArticles(profile),
+    // 楽曲は README に無い。ビルドの側が足す（build/main.ts）。
+    tracks: [],
   };
 }
 

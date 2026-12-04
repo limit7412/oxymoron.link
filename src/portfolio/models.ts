@@ -68,6 +68,15 @@ export interface Company {
   readonly projects: readonly Project[];
 }
 
+// YouTube にある楽曲 1 件。README には無く、このサイトが独自に持つ（build/site.ts）。
+export interface Track {
+  readonly title: string;
+  // 投稿したチャンネルの名前。
+  readonly channel: string;
+  // 動画の ID。視聴ページの URL の v= に続く 11 文字である。
+  readonly youtubeId: string;
+}
+
 export interface Profile {
   readonly name: string;
   readonly accounts: readonly Account[];
@@ -75,9 +84,10 @@ export interface Profile {
   readonly career: readonly Company[];
   readonly categories: readonly WorkCategory[];
   readonly articles: readonly ArticleSource[];
+  readonly tracks: readonly Track[];
 }
 
-export type PanelKind = "about" | "skills" | "career" | "works" | "articles";
+export type PanelKind = "about" | "skills" | "career" | "works" | "articles" | "music";
 
 // パネルの面に出す 1 行。
 //
@@ -105,6 +115,16 @@ export type DetailRow =
     }
   | { readonly kind: "item"; readonly depth: number; readonly text: RichText };
 
+// 外部のプレイヤーの埋め込み。いまは YouTube の動画だけがある。
+//
+// 埋め込みを出せるのは、HTML で描く一覧表示と、通常表示の詳細だけである。
+// 3D のパネルと VR の詳細パネルには出せないので、同じ動画へのリンクを detail にも入れておく。
+export interface Embed {
+  readonly kind: "youtube";
+  readonly id: string;
+  readonly title: string;
+}
+
 // 表示ヒント。扱える表示先だけが使う（仕様書 4.4）。
 //
 // slot は並びの中での位置で、0 が正面、負が利用者から見て左、正が右である。
@@ -124,6 +144,7 @@ export interface Panel {
   readonly face: readonly FaceLine[];
   readonly detail: readonly DetailRow[];
   readonly links: readonly Link[];
+  readonly embeds: readonly Embed[];
   readonly hint: PanelHint;
 }
 
