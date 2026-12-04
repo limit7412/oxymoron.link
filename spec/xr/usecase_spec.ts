@@ -1,9 +1,10 @@
 import { Ray, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import type { Pointed } from "../../src/portfolio/models";
 import type { RayTarget } from "../../src/scene/models";
 import type { ReferenceSpaceKind, XrSessionState } from "../../src/xr/models";
 import type { XrInputRepository, XrSessionRepository } from "../../src/xr/repository";
-import { XrUsecase } from "../../src/xr/usecase";
+import { type XrSelection, XrUsecase } from "../../src/xr/usecase";
 
 class FakeSessions implements XrSessionRepository {
   isSupported = true;
@@ -36,6 +37,7 @@ class FakeSessions implements XrSessionRepository {
 
 class FakeInput implements XrInputRepository {
   current: Ray[] = [];
+  head: number | undefined;
   #listeners: ((ray: Ray) => void)[] = [];
 
   rays(): readonly Ray[] {
@@ -46,45 +48,54 @@ class FakeInput implements XrInputRepository {
     this.#listeners.push(listener);
   }
 
+  headHeight(): number | undefined {
+    return this.head;
+  }
+
   select(ray: Ray): void {
     for (const listener of this.#listeners) listener(ray);
   }
 }
 
-// 当たる光線を、同一のオブジェクトかどうかで決める対象。
+// 光線ごとに、当たるものを決めておける対象。
 class FakeTarget implements RayTarget {
-  hovered = false;
-  selected = false;
-  readonly #hitting: Ray;
+  readonly hits = new Map<Ray, Pointed>();
 
-  constructor(hitting: Ray) {
-    this.#hitting = hitting;
-  }
-
-  hit(ray: Ray): boolean {
-    return ray === this.#hitting;
-  }
-
-  setHovered(hovered: boolean): void {
-    this.hovered = hovered;
-  }
-
-  toggleSelected(): void {
-    this.selected = !this.selected;
+  pick(ray: Ray): Pointed | undefined {
+    return this.hits.get(ray);
   }
 }
+
+class FakeSelection implements XrSelection {
+  pointed: (Pointed | undefined)[] = [];
+  selected: (Pointed | undefined)[] = [];
+
+  point(pointed: Pointed | undefined): void {
+    this.pointed.push(pointed);
+  }
+
+  select(pointed: Pointed | undefined): void {
+    this.selected.push(pointed);
+  }
+}
+
+const PANEL: Pointed = { kind: "panel", id: "about" };
 
 function setup() {
   const hitting = new Ray(new Vector3(), new Vector3(0, 0, -1));
   const missing = new Ray(new Vector3(), new Vector3(0, 0, 1));
   const sessions = new FakeSessions();
   const input = new FakeInput();
-  const target = new FakeTarget(hitting);
+  const target = new FakeTarget();
+  target.hits.set(hitting, PANEL);
+  const selection = new FakeSelection();
   const changes: [XrSessionState, ReferenceSpaceKind | undefined][] = [];
-  const xr = new XrUsecase(sessions, input, target, {
+  const heights: number[] = [];
+  const xr = new XrUsecase(sessions, input, target, selection, {
     onStateChange: (state, kind) => changes.push([state, kind]),
+    onHeadHeight: (height) => heights.push(height),
   });
-  return { xr, sessions, input, target, changes, hitting, missing };
+  return { xr, sessions, input, target, selection, changes, heights, hitting, missing };
 }
 
 describe("XrUsecase の出入り", () => {
@@ -157,64 +168,102 @@ describe("XrUsecase の出入り", () => {
     expect(xr.state).toBe("idle");
   });
 
-  it("端末の側でセッションが終わると、強調を消して idle に戻る", async () => {
-    const { xr, sessions, input, target, hitting } = setup();
+  it("端末の側でセッションが終わると、指しているものを消し、詳細を閉じて idle に戻る", async () => {
+    const { xr, sessions, input, selection, hitting } = setup();
     await xr.prepare();
     await xr.enter();
     input.current = [hitting];
     xr.update();
     sessions.finish();
     expect(xr.state).toBe("idle");
-    expect(target.hovered).toBe(false);
+    expect(selection.pointed[selection.pointed.length - 1]).toBeUndefined();
+    expect(selection.selected).toEqual([{ kind: "close" }]);
+  });
+});
+
+describe("XrUsecase の頭の高さ", () => {
+  it("端末が姿勢を出した時点で、1 回だけ伝える", async () => {
+    const { xr, input, heights } = setup();
+    await xr.prepare();
+    await xr.enter();
+    xr.update();
+    expect(heights).toEqual([]);
+    input.head = 1.2;
+    xr.update();
+    input.head = 1.3;
+    xr.update();
+    expect(heights).toEqual([1.2]);
+  });
+
+  it("入り直すと、もう一度伝える", async () => {
+    const { xr, input, heights } = setup();
+    await xr.prepare();
+    await xr.enter();
+    input.head = 1.2;
+    xr.update();
+    await xr.exit();
+    await xr.enter();
+    input.head = 1.6;
+    xr.update();
+    expect(heights).toEqual([1.2, 1.6]);
   });
 });
 
 describe("XrUsecase の光線による選択", () => {
-  it("どれか 1 本の光線が当たっていれば強調する", async () => {
-    const { xr, input, target, hitting, missing } = setup();
+  it("どれか 1 本の光線が当たっていれば、当たったものを伝える", async () => {
+    const { xr, input, selection, hitting, missing } = setup();
     await xr.prepare();
     await xr.enter();
     input.current = [missing, hitting];
     xr.update();
-    expect(target.hovered).toBe(true);
+    expect(selection.pointed).toEqual([PANEL]);
   });
 
-  it("光線が外れると強調を消す", async () => {
-    const { xr, input, target, hitting, missing } = setup();
+  it("光線が外れると、何も指していないことを伝える", async () => {
+    const { xr, input, selection, hitting, missing } = setup();
     await xr.prepare();
     await xr.enter();
     input.current = [hitting];
     xr.update();
     input.current = [missing];
     xr.update();
-    expect(target.hovered).toBe(false);
+    expect(selection.pointed).toEqual([PANEL, undefined]);
   });
 
-  it("当たっている光線でトリガーを引くと、選択が切り替わる", async () => {
-    const { xr, input, target, hitting } = setup();
+  it("当たっている光線でトリガーを引くと、当たったものを選ぶ", async () => {
+    const { xr, input, selection, hitting } = setup();
     await xr.prepare();
     await xr.enter();
     input.select(hitting);
-    expect(target.selected).toBe(true);
-    input.select(hitting);
-    expect(target.selected).toBe(false);
+    expect(selection.selected).toEqual([PANEL]);
   });
 
-  it("外れている光線でトリガーを引いても、選択は変わらない", async () => {
-    const { xr, input, target, missing } = setup();
+  it("外れている光線でトリガーを引くと、何も無い方向で選んだことを伝える", async () => {
+    const { xr, input, selection, missing } = setup();
     await xr.prepare();
     await xr.enter();
     input.select(missing);
-    expect(target.selected).toBe(false);
+    expect(selection.selected).toEqual([undefined]);
   });
 
-  it("VR に入っていないあいだは、強調も選択もしない", async () => {
-    const { xr, input, target, hitting } = setup();
+  it("「VR を終了」を選ぶと、選択としては伝えず、VR を出る", async () => {
+    const { xr, input, target, selection, missing } = setup();
+    target.hits.set(missing, { kind: "exit" });
+    await xr.prepare();
+    await xr.enter();
+    input.select(missing);
+    await Promise.resolve();
+    expect(xr.state).toBe("idle");
+    expect(selection.selected).toEqual([{ kind: "close" }]);
+  });
+
+  it("VR に入っていないあいだは、指すことも選ぶこともしない", async () => {
+    const { xr, input, selection, hitting } = setup();
     await xr.prepare();
     input.current = [hitting];
     xr.update();
     input.select(hitting);
-    expect(target.hovered).toBe(false);
-    expect(target.selected).toBe(false);
+    expect(selection.pointed).toEqual([]);
+    expect(selection.selected).toEqual([]);
   });
 });

@@ -92,10 +92,13 @@ jobs:
       - name: install
         run: npm ci
 
-      # README を取得して内容を生成する段（仕様書 3.1）は、build の実装と
-      # 一緒にこの手前へ足す。
+      # README を取得して内容を生成する段（仕様書 3.1）は、Vite のビルドの中で動く
+      # （build/main.ts）。取得か検証に失敗すればここで落ち、デプロイまで進まない。
+      # トークンは、GitHub の API の回数の制限を緩めるために渡す。
       - name: build site
         run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: install infra dependencies
         run: npm ci

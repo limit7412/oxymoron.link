@@ -3,19 +3,56 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>oxymoron.link</title>
-    <meta name="description" content="準備中" />
+    <!-- 題、説明、OGP。ビルドのときに README から生成する（build/html.ts）。 -->
+    <!--portfolio:head-->
+    <meta name="theme-color" content="#0b1020" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <!-- 3D の表示。スクリプトが起動できたときだけ出す。 -->
     <canvas id="stage" hidden></canvas>
-    <main>
-      <h1>oxymoron.link</h1>
-      <p>準備中</p>
-      <!-- 端末が VR に対応しているときだけ、スクリプトが出す。 -->
-      <button id="xr-entry" type="button" hidden>VR で入る</button>
-      <p id="xr-status" role="status"></p>
+
+    <!-- 3D の表示に重ねて出すもの。 -->
+    <div id="overlay" hidden>
+      <header class="overlay-intro">
+        <p id="overlay-name"></p>
+        <p class="overlay-hint">ドラッグで見回し、パネルを選ぶと詳細が開きます。</p>
+      </header>
+      <div class="overlay-controls">
+        <!-- 端末が VR に対応しているときだけ、スクリプトが出す。 -->
+        <button id="xr-entry" type="button" hidden>VR で入る</button>
+        <button id="show-list" type="button">一覧で見る</button>
+        <p id="xr-status" role="status"></p>
+      </div>
+      <!-- VR の中で選んだリンク。VR を出たあとに、ここから開く。 -->
+      <section id="later" aria-labelledby="later-title" hidden>
+        <h2 id="later-title">あとで開く</h2>
+        <ul id="later-links"></ul>
+        <button id="later-clear" type="button">消す</button>
+      </section>
+      <nav id="panel-nav" aria-label="パネル"></nav>
+    </div>
+
+    <!-- 一覧表示。内容はビルドのときに生成する。スクリプトが動かない環境でも読める。 -->
+    <main id="list">
+      <p class="list-controls">
+        <button id="show-spatial" type="button" hidden>3D で見る</button>
+      </p>
+      <!--portfolio:list-->
     </main>
+
+    <!-- 通常表示で、パネルを選んだときに開く詳細。中身は一覧から写す。 -->
+    <dialog id="detail" aria-labelledby="detail-title">
+      <header>
+        <div>
+          <p id="detail-label"></p>
+          <h2 id="detail-title">詳細</h2>
+        </div>
+        <button id="detail-close" type="button">閉じる</button>
+      </header>
+      <div id="detail-body"></div>
+    </dialog>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

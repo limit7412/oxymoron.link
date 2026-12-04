@@ -15,5 +15,5 @@
     "noUncheckedIndexedAccess": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "build", "spec", "vite.config.ts"]
+  "include": ["src", "build", "spec", "e2e", "vite.config.ts", "playwright.config.ts"]
 }
