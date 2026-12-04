@@ -172,8 +172,8 @@ function musicPanel(profile: Profile, slot: number): Panel {
   return panel({
     id: "music",
     kind: "music",
-    label: "音楽",
-    title: "楽曲",
+    label: "YouTube",
+    title: "元ネタ",
     face: profile.tracks.flatMap((track): FaceLine[] => [
       { text: track.title, tone: "body", wrap: true },
       { text: track.channel, tone: "muted" },

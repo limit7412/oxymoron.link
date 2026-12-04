@@ -21,7 +21,7 @@ describe("buildPanels の並び", () => {
       ["works-1", "works", "Bots"],
       ["works-2", "works", "Other"],
       ["articles", "articles", "ブログ"],
-      ["music", "music", "楽曲"],
+      ["music", "music", "元ネタ"],
     ]);
   });
 
