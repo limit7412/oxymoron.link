@@ -48,8 +48,22 @@ export class XrUsecase {
   }
 
   // 端末の対応を調べる。対応していれば idle になる。
+  // 対応の有無があとで変わったら、調べ直す。PC に繋ぐ VR 機器では、ページを開いたあとで
+  // ランタイムを起動したり機器を繋いだりすることがある。
   async prepare(): Promise<void> {
-    if (await this.#sessions.supported()) this.#change("idle");
+    this.#sessions.onAvailabilityChange(() => {
+      // 入れるかどうかはボタンの出し方にしか使わないので、調べられなかったら今の状態を保つ。
+      this.#refresh().catch((error: unknown) => console.error(error));
+    });
+    await this.#refresh();
+  }
+
+  // 対応を調べ、入っていないあいだの状態（unsupported か idle）へ反映する。
+  // 開始の途中と VR の中では、セッションの側の結果に任せて何もしない。
+  async #refresh(): Promise<void> {
+    const supported = await this.#sessions.supported();
+    if (supported && this.#state === "unsupported") this.#change("idle");
+    if (!supported && this.#state === "idle") this.#change("unsupported");
   }
 
   // VR に入る。idle 以外では何もしない。

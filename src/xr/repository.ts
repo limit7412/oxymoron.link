@@ -16,6 +16,9 @@ import type { ReferenceSpaceKind } from "./models";
 export interface XrSessionRepository {
   // 端末が immersive-vr に対応しているかを返す。
   supported(): Promise<boolean>;
+  // 対応の有無が変わりうるときに listener を呼ぶ。
+  // PC に繋ぐ VR 機器では、ページを開いたあとでランタイムや機器が使えるようになる。
+  onAvailabilityChange(listener: () => void): void;
   // セッションを始め、使えた基準空間の種類を返す。
   // onEnd は、セッションが終わったときに 1 回だけ呼ばれる。
   // 利用者がヘッドセットの側で終了した場合も含む。
@@ -60,6 +63,10 @@ export class WebXrSessionRepository implements XrSessionRepository {
       // Permissions-Policy で止められている場合は例外になる。入れないことに変わりはない。
       return false;
     }
+  }
+
+  onAvailabilityChange(listener: () => void): void {
+    this.#xr?.addEventListener("devicechange", listener);
   }
 
   async start(onEnd: () => void): Promise<ReferenceSpaceKind> {
