@@ -1,8 +1,7 @@
 # 応答ヘッダー（仕様書 5.3）。
 #
-# このファイルは配信物に含めない。infra/src/site.ts が読み、Worker のアセット設定として渡す。
-# dev スタックでは、同じ場所で X-Robots-Tag: noindex が足される。
-# 書式は Cloudflare の _headers と同じである。
+# Vite が dist/ へ写し、Wrangler がアセットと一緒に読む。ファイルそのものは配信されない。
+# Preview の workers.dev の URL には、Cloudflare が X-Robots-Tag: noindex を足す。
 # https://developers.cloudflare.com/workers/static-assets/headers/
 
 /*

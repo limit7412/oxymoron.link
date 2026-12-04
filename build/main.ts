@@ -33,9 +33,11 @@ interface Generated {
 }
 
 function readmeRepository(): ReadmeRepository {
-  // CI では Actions が発行するトークンを付け、毎回取り直す。
+  // GITHUB_TOKEN があれば付ける。GitHub Actions では、Actions が発行するものを渡している。
   const github = new GitHubReadmeRepository(process.env.GITHUB_TOKEN || undefined);
-  return process.env.CI ? github : new CachedReadmeRepository(github, CACHE_DIRECTORY);
+  // CI と Workers Builds では、キャッシュを使わずに毎回取り直す。
+  const fresh = process.env.CI || process.env.WORKERS_CI;
+  return fresh ? github : new CachedReadmeRepository(github, CACHE_DIRECTORY);
 }
 
 async function generate(): Promise<Generated> {

@@ -77,7 +77,8 @@ README からページの内容を作る処理は、Vite のプラグイン（`b
 
 手元では、取得した README を `.cache/readme/` に置き、次からはそれを使う。
 README を取り直すときは、このディレクトリを消す。
-CI では置かずに、毎回取得する。
+CI と Workers Builds では置かずに、毎回取得する。
+API が応じなかったときは、`raw.githubusercontent.com` から本文を取得する（`docs/deploy.md`）。
 
 ## 状態と入力
 

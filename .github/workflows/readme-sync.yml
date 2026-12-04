@@ -2,12 +2,15 @@
 #
 # サイトの内容は 2 つの README から作る。README を編集しただけでは
 # このリポジトリに push が起きないので、定期的に確かめて、変わっていれば
-# master の内容で prod へ出し直す。
+# master の内容で本番を出し直す。
+#
+# 出し直すのは Workers Builds である。ここからは Deploy Hook を叩いて、
+# master のビルドを起こすだけにする（docs/deploy.md）。
 #
 # README のあるリポジトリの側には何も置かない。あちらから起こす形にすると、
-# このリポジトリのワークフローを起こせる長い寿命のトークンを、あちらの
-# Secrets へ置くことになる。そのかわり、反映までに最長で 1 時間かかる。
-# 急ぐときは deploy.yml を手で流す。
+# 本番のビルドを起こせる URL を、あちらの Secrets へ置くことになる。
+# そのかわり、反映までに最長で 1 時間かかる。急ぐときはこのワークフローを
+# 手で流すか、Cloudflare のダッシュボードからビルドをやり直す。
 
 name: readme sync
 
@@ -24,11 +27,9 @@ jobs:
   check:
     name: check readme
     # 配信中のページが build-info.json を出すようになるまでは動かさない。
-    # build の実装（仕様書 11.2）を prod へ出したあとで、変数を true にする。
+    # build の実装（仕様書 11.2）を本番へ出したあとで、変数を true にする。
     if: ${{ vars.README_SYNC_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
-    outputs:
-      changed: ${{ steps.check.outputs.changed }}
     steps:
       - name: checkout
         uses: actions/checkout@v7.0.1
@@ -42,14 +43,18 @@ jobs:
           SITE_URL: https://oxymoron.link
         run: .github/scripts/readme-changed.sh limit7412/limit7412 limit7412/curriculum_vitae
 
-  deploy:
-    name: deploy
-    needs: check
-    if: ${{ needs.check.outputs.changed == 'true' }}
-    permissions:
-      id-token: write
-      contents: read
-    uses: ./.github/workflows/deploy.yml
-    with:
-      stack: prod
-    secrets: inherit
+      # Deploy Hook の URL は、それだけでビルドを起こせる資格情報である。
+      # ログへ出さないよう、curl の出力は捨て、成否だけを見る。
+      #
+      # 同じ Hook を続けて叩いても、前のビルドが始まる前なら 1 本にまとめられる。
+      - name: trigger production build
+        if: ${{ steps.check.outputs.changed == 'true' }}
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::Secrets に CLOUDFLARE_DEPLOY_HOOK_URL が無い（docs/deploy.md）"
+            exit 1
+          fi
+          curl -fsS --max-time 30 -X POST -o /dev/null "$DEPLOY_HOOK_URL"

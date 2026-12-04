@@ -5,7 +5,6 @@ VR 機器で開くと没入表示に入れるポートフォリオを、WebXR �
 
   - Three.js + Vite + TypeScript
   - Cloudflare Workers（静的アセット）
-  - Pulumi
 
 仕様書は [#1](https://github.com/limit7412/oxymoron.link/issues/1) にある。
 
@@ -27,10 +26,10 @@ VR 機器で開くと没入表示に入れるポートフォリオを、WebXR �
 | `spec/` | 単体テスト。`src/` と `build/` の並びに合わせて置く |
 | `e2e/` | ブラウザで動かす表示テスト |
 | `public/` | そのまま配信するファイル |
-| `config/_headers` | 応答ヘッダーの定義。配信物には含めず、デプロイ定義が読む |
+| `public/_headers` | 応答ヘッダーの定義。Wrangler がアセットと一緒に読み、ファイルそのものは配信されない |
 | `scripts/` | 検査に使うスクリプト |
-| `infra/` | デプロイ定義。Pulumi で Cloudflare の Worker を作る。詳細は `infra/README.md` |
-| `.github/workflows/` | 検査とデプロイ |
+| `wrangler.jsonc` | Worker の定義。詳細は `docs/deploy.md` |
+| `.github/workflows/` | 検査と、README の更新の確認 |
 
 ## 手元で動かす
 
@@ -66,25 +65,24 @@ npm run e2e
 整形は `npm run format` で直せる。
 `npm run e2e` は `dist/` を配信して確かめるので、先に `npm run build` を流す。
 
-```
-cd infra
-npm ci
-npm run typecheck
-```
-
 ## どの契機でどこへ出すか
 
-| 契機 | 出す先 | ワークフロー |
-| --- | --- | --- |
-| プルリクエスト | `dev` | `deploy-dev.yml` |
-| `master` への push | `prod` | `deploy-prod.yml` |
-| README の更新（1 時間ごとに確かめる） | `prod` | `readme-sync.yml` |
-| 手動 | 指定したスタック | `deploy.yml` |
+出すのは Cloudflare の Workers Builds である。
+Cloudflare の側で Worker にこのリポジトリを繋いであり、push のたびに Cloudflare がビルドして出す。
 
-出し方は `deploy.yml` に 1 つだけあり、ほかの 3 つはそれを呼ぶ。
+| 契機 | 出す先 |
+| --- | --- |
+| `master` への push | 本番 |
+| それ以外のブランチへの push | そのブランチの Preview |
+| README の更新（1 時間ごとに確かめる） | 本番 |
 
-デプロイは、準備が揃うまで止めてある。
-揃えるものと、動かしはじめる手順は `infra/README.md` の「手で行う作業」にある。
+Preview の URL は、プルリクエストに Cloudflare がコメントで付ける。
+変更は、マージの前にその URL で確かめる。
+
+GitHub Actions は検査だけを行う。
+README の更新だけは `readme-sync.yml` が確かめ、変わっていれば Workers Builds の Deploy Hook を叩く。
+
+Cloudflare の側の設定と、人が置くものは `docs/deploy.md` にある。
 
 ## ワークフローの uses を変えたとき
 
