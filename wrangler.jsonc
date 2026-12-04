@@ -1,0 +1,45 @@
+// oxymoron.link のトップページの配信（Cloudflare Workers の静的アセット）。
+//
+// デプロイは Workers Builds が行う。Cloudflare の側で Worker にこのリポジトリを
+// 繋いであり、push のたびに次の順で動く（docs/deploy.md）。
+//
+//   master           npm run build → npx wrangler deploy
+//   それ以外のブランチ  npm run build → npx wrangler preview
+//
+// account_id は書かない。Workers Builds が、繋いだアカウントのものを渡す。
+// 識別子の実際の値をリポジトリに置かずに済む（AGENTS.md）。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // Cloudflare の側の Worker の名前と揃える。違っているとビルドが失敗する。
+  // 一度出したあとで変えると、別の Worker になり、workers.dev の URL も変わる。
+  "name": "qazx7412-oxymoron-link-prod",
+
+  "compatibility_date": "2026-11-01",
+
+  // スクリプトは持たない。静的アセットへのリクエストは Workers の課金対象にならず、
+  // スクリプトを挟むと対象になる。
+  "assets": {
+    // Vite の出力先。変えるときは vite.config.ts も直す。
+    // 応答ヘッダーは、ここに入る _headers（元は public/_headers）が決める。
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+
+  // workers.dev の URL で配信するか。カスタムドメインを繋いだあとで false にする。
+  // 同じ内容が 2 つの URL で配信される状態を避けるためである。
+  "workers_dev": true,
+
+  // master 以外のブランチは、同じ Worker の下の Preview として出る。
+  // Preview は本番の設定を引き継がないので、このブロックが要る。
+  // 変数もバインディングも無いので、中身は空である。
+  "previews": {}
+
+  // カスタムドメインは、切り替えのときに足す（docs/deploy.md の「ドメインを切り替える」）。
+  // 本番の設定を変える操作なので、足す前に必ず確認を取る。
+  //
+  // "routes": [
+  //   { "pattern": "oxymoron.link", "custom_domain": true }
+  // ]
+}

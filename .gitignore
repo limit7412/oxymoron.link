@@ -1,7 +1,10 @@
 node_modules/
 
-# Vite の出力。Pulumi がこのディレクトリを Worker のアセットとして上げる。
+# Vite の出力。Wrangler がこのディレクトリを Worker のアセットとして上げる。
 /dist/
+
+# Wrangler が手元に置く状態
+/.wrangler/
 
 # ビルドのときに README から生成するもの（仕様書 3.6）と、取得した README のキャッシュ。
 /src/snapshot/generated/
@@ -11,10 +14,6 @@ node_modules/
 /coverage/
 /test-results/
 /playwright-report/
-
-# infra の tsc の出力。
-# スタックごとの値（infra/Pulumi.<スタック名>.yaml）は commit する（infra/README.md）
-/infra/bin/
 
 .idea/
 .DS_Store

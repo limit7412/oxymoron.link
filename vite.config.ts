@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-// ビルドの出力先は dist/ で、infra/src/site.ts がこのディレクトリを
-// Worker のアセットとして上げる。出力先を変えるときは両方を直す。
+// ビルドの出力先は dist/ で、wrangler.jsonc がこのディレクトリを
+// Worker のアセットとして指す。出力先を変えるときは両方を直す。
 export default defineConfig({
   build: {
     outDir: "dist",
