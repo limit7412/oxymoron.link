@@ -113,7 +113,17 @@ test.describe("一覧表示", () => {
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) expect(href).toMatch(/^https?:\/\//);
 
+    // 一覧のプレイヤーに印を付けておく。3D の表示へ戻るときに読み込み直されれば、印は消える。
+    // プレイヤーは画面に入るまで読み込まれないので、その位置まで進める。
+    await page.locator("#list iframe").scrollIntoViewIfNeeded();
+    const player = page.frameLocator("#list iframe");
+    await player.locator("body").evaluate((body) => body.setAttribute("data-playing", ""));
+
     // 3D の表示へ戻れる。
+    await page.locator("#show-spatial").click();
+    await page.locator("#show-list").click();
+    await page.locator("#list iframe").scrollIntoViewIfNeeded();
+    await expect(player.locator("body")).not.toHaveAttribute("data-playing", "");
     await page.locator("#show-spatial").click();
     await expect(page.locator("#stage")).toBeVisible();
     await expect(page.locator("#list")).toBeHidden();

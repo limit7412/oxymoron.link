@@ -104,6 +104,13 @@ export class PageView implements PanelView {
     const spatial = mode === "spatial" && this.#spatialAvailable;
     this.#stage.hidden = !spatial;
     this.#overlay.hidden = !spatial;
+    // 一覧を隠すときは、埋め込みのプレイヤーを読み込み直して再生を止める。
+    // 隠しただけでは、音が鳴り続けるためである。
+    if (spatial && !this.#list.hidden) {
+      for (const player of this.#list.querySelectorAll("iframe")) {
+        player.setAttribute("src", player.getAttribute("src") ?? "");
+      }
+    }
     this.#list.hidden = spatial;
     this.#showSpatial.hidden = !this.#spatialAvailable;
     if (!spatial && this.#dialog.open) this.#dialog.close();
