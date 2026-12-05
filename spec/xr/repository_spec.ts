@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tolerateWithheldPoses } from "../../src/xr/repository";
+import { needsClassicLayer, tolerateWithheldPoses } from "../../src/xr/repository";
 
 // 姿勢を求めると SecurityError を投げるフレーム。PC の Chrome が姿勢を出せない状態を再現する。
 function withholdingFrame(): XRFrame {
@@ -58,5 +58,30 @@ describe("tolerateWithheldPoses", () => {
     });
     session.callbacks[0]?.(0, frame);
     expect(pose).toBe(given);
+  });
+});
+
+const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/158.0.0.0";
+const HEADSET = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0";
+
+function sessionWith(enabledFeatures: string[] | undefined): XRSession {
+  return { enabledFeatures } as unknown as XRSession;
+}
+
+describe("needsClassicLayer", () => {
+  it("Windows で layers が許可されていなければ、従来のレイヤーを使う", () => {
+    expect(needsClassicLayer(sessionWith(["local", "viewer", "local-floor"]), WINDOWS)).toBe(true);
+  });
+
+  it("Windows でも layers が許可されていれば、変えない", () => {
+    expect(needsClassicLayer(sessionWith(["local", "layers"]), WINDOWS)).toBe(false);
+  });
+
+  it("許可された機能が分からない Windows のブラウザでは、従来のレイヤーを使う", () => {
+    expect(needsClassicLayer(sessionWith(undefined), WINDOWS)).toBe(true);
+  });
+
+  it("単体で動くヘッドセットでは、layers が許可されていなくても変えない", () => {
+    expect(needsClassicLayer(sessionWith(["local", "local-floor"]), HEADSET)).toBe(false);
   });
 });

@@ -95,7 +95,15 @@ export class WebXrSessionRepository implements XrSessionRepository {
       const kind = await referenceSpaceKind(session);
       manager.setReferenceSpaceType(kind);
       manager.addEventListener("sessionend", onSessionEnd);
-      await manager.setSession(session);
+      // PC のブラウザで layers が許可されていなければ、Three.js に従来のレイヤーを使わせる。
+      const restore = needsClassicLayer(session, navigator.userAgent)
+        ? hideProjectionLayer()
+        : () => {};
+      try {
+        await manager.setSession(session);
+      } finally {
+        restore();
+      }
       // 準備を待つあいだに終わっていたら、始まったことにしない。
       if (ended) throw new Error("VR セッションが開始の途中で終わった");
       this.#session = session;
@@ -112,6 +120,33 @@ export class WebXrSessionRepository implements XrSessionRepository {
   async end(): Promise<void> {
     await this.#session?.end();
   }
+}
+
+// Three.js に、XRProjectionLayer ではなく従来の XRWebGLLayer で描かせるべきかを返す。
+//
+// Windows の Chrome は、XRWebGLBinding.createProjectionLayer を持っているが、
+// セッションに layers の機能を許可しない。Three.js はメソッドの有無だけを見て
+// XRProjectionLayer を選ぶ。この組み合わせでは姿勢が届かず、描画が始まらないまま
+// ページが応答しなくなる（mrdoob/three.js#35314。Three.js の側では直さないと決まっている）。
+//
+// 単体で動くヘッドセットのブラウザは、layers が許可されていなくても XRProjectionLayer で動く。
+// 従来のレイヤーで不具合が出た機種もあるので（mrdoob/three.js#30263）、そちらは変えない。
+export function needsClassicLayer(session: XRSession, userAgent: string): boolean {
+  const granted = session.enabledFeatures?.includes("layers") ?? false;
+  return !granted && userAgent.includes("Windows");
+}
+
+// XRWebGLBinding.createProjectionLayer を一時的に隠す。戻すための関数を返す。
+//
+// Three.js は、setSession の中でこのメソッドの有無を調べて経路を決める。
+// 経路を選ぶ公開の設定は無いので、調べるあいだだけ無いことにする。
+function hideProjectionLayer(): () => void {
+  if (typeof XRWebGLBinding === "undefined") return () => {};
+  const prototype = XRWebGLBinding.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, "createProjectionLayer");
+  if (!descriptor?.configurable) return () => {};
+  delete (prototype as Partial<XRWebGLBinding>).createProjectionLayer;
+  return () => Object.defineProperty(prototype, "createProjectionLayer", descriptor);
 }
 
 // 入力のイベントのうち、Three.js がコントローラーの姿勢を読むもの。
