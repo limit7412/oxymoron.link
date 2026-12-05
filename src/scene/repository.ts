@@ -371,6 +371,7 @@ export class Stage implements PanelView, RayTarget {
       previous !== undefined &&
       previous.page === state.page &&
       previous.later === state.later &&
+      previous.playback === state.playback &&
       samePointed(previous.pointed, state.pointed);
     if (unchanged) return;
 
@@ -378,6 +379,7 @@ export class Stage implements PanelView, RayTarget {
     detail.layout = layoutDetail(
       opened,
       state.later,
+      state.playback,
       state.page,
       this.#theme,
       measureWith(context),
@@ -402,7 +404,7 @@ export class Stage implements PanelView, RayTarget {
       mesh,
       canvas,
       texture,
-      layout: layoutDetail(panel, [], 0, this.#theme, measure),
+      layout: layoutDetail(panel, [], undefined, 0, this.#theme, measure),
     };
   }
 

@@ -1,4 +1,4 @@
-import type { DetailRow, Link, Panel, Pointed } from "../portfolio/models";
+import type { DetailRow, Embed, Link, Panel, Playback, Pointed } from "../portfolio/models";
 import { plain, samePointed } from "../portfolio/models";
 import { linksIn } from "../portfolio/panels";
 import type { Theme } from "./models";
@@ -6,8 +6,8 @@ import { ellipsize, fontOf, type Measure, measureWith, wrap } from "./panel_text
 
 // VR の詳細パネルの割り付けと描画（仕様書 2.3）。
 //
-// 詳細は 1 枚に収まらないことがあるので、ページに分ける。リンク、「閉じる」、ページ送りは、
-// キャンバスの上の矩形として持ち、光線が当たった位置から何を指しているかを引く。
+// 詳細は 1 枚に収まらないことがあるので、ページに分ける。リンク、「再生」、「閉じる」、
+// ページ送りは、キャンバスの上の矩形として持ち、光線が当たった位置から何を指しているかを引く。
 
 // キャンバスの大きさ（画素）。横 1.2 m、縦 0.9 m の面に貼るので、1 m が 1280 画素になる。
 export const DETAIL_WIDTH = 1536;
@@ -36,14 +36,21 @@ const MAX_WRAP = 4;
 const MARK_ADD = "＋ ";
 const MARK_QUEUED = "✓ ";
 const BULLET = "・";
+// 埋め込みの行の頭に付ける印。選ぶと起きることを表すので、再生を頼んであるあいだは「停止」になる。
+const MARK_PLAY = "▶ 再生　";
+const MARK_STOP = "■ 停止　";
+// 再生の進み具合を、埋め込みの行の右に添える語。
+const PLAYBACK_NOTE = { requested: "読み込み中", playing: "再生中", failed: "再生できなかった" };
 
 // 割り付けた 1 行。link があれば、その行はリンクとして選べる。
+// play があれば、その行は埋め込みの「再生」か「停止」として選べる。
 export interface DetailLine {
   readonly text: string;
   readonly style: "heading" | "subheading" | "item" | "space";
   readonly indent: number;
   readonly note?: string;
   readonly link?: Link;
+  readonly play?: Embed;
 }
 
 // キャンバスの上の、選べる矩形。
@@ -66,17 +73,36 @@ export interface DetailLayout {
 
 // 詳細の全体を、行の並びへ割り付ける。
 //
+// 埋め込みは、選びやすいよう本文より前に 1 つ 1 行で並べる。
 // リンクが 1 つだけの項目は、その項目の行そのものをリンクにする。
 // 2 つ以上ある項目は、文のあとにリンクを 1 つ 1 行で並べる。
 export function flowDetail(
   panel: Panel,
   later: readonly Link[],
+  playback: Playback | undefined,
   theme: Theme,
   measure: Measure,
 ): DetailLine[] {
   const queued = new Set(later.map((link) => link.url));
   const mark = (link: Link) => (queued.has(link.url) ? MARK_QUEUED : MARK_ADD);
   const lines: DetailLine[] = [];
+
+  const playFont = fontOf(theme, BODY_SIZE);
+  for (const embed of panel.embeds) {
+    const status = playback?.embed.id === embed.id ? playback.status : undefined;
+    const note = status ? PLAYBACK_NOTE[status] : undefined;
+    const lead = status === undefined || status === "failed" ? MARK_PLAY : MARK_STOP;
+    const noteWidth = note ? measure(note, fontOf(theme, LABEL_SIZE)) + 24 : 0;
+    const width = DETAIL_WIDTH - PADDING * 2 - noteWidth;
+    lines.push({
+      text: ellipsize(lead + embed.title, width, playFont, measure),
+      style: "item",
+      indent: 0,
+      ...(note ? { note } : {}),
+      play: embed,
+    });
+  }
+  if (lines.length > 0) lines.push({ text: "", style: "space", indent: 0 });
 
   for (const row of panel.detail) {
     const { style, indent, bold, size } = styleOf(row);
@@ -87,7 +113,8 @@ export function flowDetail(
     const note = row.kind === "heading" ? [row.note, row.stopped ? "運用停止" : ""] : [];
     const noteText = note.filter(Boolean).join("　");
 
-    if (row.kind === "heading" && row.level === 1 && lines.length > 0) {
+    const afterSpace = lines[lines.length - 1]?.style === "space";
+    if (row.kind === "heading" && row.level === 1 && lines.length > 0 && !afterSpace) {
       lines.push({ text: "", style: "space", indent: 0 });
     }
     const lead = single ? mark(single) : row.kind === "item" ? BULLET : "";
@@ -153,11 +180,12 @@ export function paginate(lines: readonly DetailLine[]): DetailLine[][] {
 export function layoutDetail(
   panel: Panel,
   later: readonly Link[],
+  playback: Playback | undefined,
   requested: number,
   theme: Theme,
   measure: Measure,
 ): DetailLayout {
-  const pages = paginate(flowDetail(panel, later, theme, measure));
+  const pages = paginate(flowDetail(panel, later, playback, theme, measure));
   const page = Math.min(Math.max(requested, 0), pages.length - 1);
   const lines = pages[page] ?? [];
 
@@ -171,13 +199,18 @@ export function layoutDetail(
     },
   ];
   lines.forEach((line, index) => {
-    if (!line.link) return;
+    const target: Pointed | undefined = line.play
+      ? { kind: "play", embed: line.play }
+      : line.link
+        ? { kind: "link", link: line.link }
+        : undefined;
+    if (!target) return;
     regions.push({
       x: PADDING,
       y: BODY_TOP + index * LINE_PITCH,
       width: DETAIL_WIDTH - PADDING * 2,
       height: LINE_PITCH,
-      target: { kind: "link", link: line.link },
+      target,
     });
   });
   // 進めないページへの操作は出さない。ページの番号を持つ側は、末尾のページを知らない。
@@ -191,9 +224,13 @@ export function layoutDetail(
     });
   }
 
-  const hint = panel.links.length > 0 ? "　リンクを選ぶと「あとで開く」に積む" : "";
+  // 映像は VR の中に描けないので、再生で起きることを先に伝える。
+  const hints = [
+    panel.links.length > 0 ? "リンクを選ぶと「あとで開く」に積む" : "",
+    panel.embeds.length > 0 ? "「再生」は音だけが鳴る" : "",
+  ].filter(Boolean);
   return {
-    label: panel.label + hint,
+    label: [panel.label, hints.join("。")].filter(Boolean).join("　"),
     title: panel.title,
     lines,
     page,
@@ -268,7 +305,8 @@ export function paintDetail(
     const baseline = BODY_TOP + index * LINE_PITCH + BODY_SIZE;
     const heading = line.style === "heading";
     context.font = fontOf(theme, heading ? HEADING_SIZE : BODY_SIZE, line.style !== "item");
-    context.fillStyle = line.link ? palette.active : heading ? palette.head : palette.text;
+    context.fillStyle =
+      line.link || line.play ? palette.active : heading ? palette.head : palette.text;
     context.fillText(line.text, PADDING + line.indent, baseline);
     if (line.note) {
       const at = PADDING + line.indent + context.measureText(line.text).width + 24;

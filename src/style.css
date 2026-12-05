@@ -58,7 +58,8 @@ button:disabled {
 /* display を指定した要素は hidden 属性だけでは消えないので、明示する。 */
 #stage[hidden],
 #overlay[hidden],
-#later[hidden] {
+#later[hidden],
+#player[hidden] {
   display: none;
 }
 
@@ -286,7 +287,24 @@ button:disabled {
   aspect-ratio: 16 / 9;
 }
 
-.embed iframe {
+/* VR の中から再生した楽曲のプレイヤー。ページの右下に置く。
+   YouTube はプレイヤーを縦横とも 200 画素以上で出すよう求めているので、それより小さくしない。 */
+#player {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  display: block;
+  width: min(24rem, calc(100% - 2rem));
+  min-width: 200px;
+  aspect-ratio: 16 / 9;
+  min-height: 200px;
+  border: 1px solid var(--trace);
+  background: #000;
+}
+
+.embed iframe,
+#player iframe {
   display: block;
   width: 100%;
   height: 100%;

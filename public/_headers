@@ -7,7 +7,7 @@
 # frame-src は、楽曲の埋め込みのプレイヤーのためにある。外部から読み込むのはこれだけである。
 
 /*
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; frame-src https://www.youtube.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
   Permissions-Policy: xr-spatial-tracking=(self), camera=(), microphone=(), geolocation=()
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

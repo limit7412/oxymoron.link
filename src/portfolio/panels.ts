@@ -37,6 +37,18 @@ export function buildPanels(profile: Profile): Panel[] {
   return panels;
 }
 
+// YouTube の埋め込みのプレイヤーの配信元と、その URL。
+// 応答ヘッダーの frame-src（public/_headers）も、この配信元に合わせてある。
+export const YOUTUBE_ORIGIN = "https://www.youtube.com";
+
+export function youtubeEmbedUrl(id: string): string {
+  return `${YOUTUBE_ORIGIN}/embed/${encodeURIComponent(id)}`;
+}
+
+// 埋め込みの iframe に許す機能。YouTube が配っている埋め込みのコードと同じにしてある。
+export const EMBED_ALLOW =
+  "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+
 // YouTube の視聴ページの URL。
 export function youtubeUrl(id: string): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
@@ -178,7 +190,7 @@ function musicPanel(profile: Profile, slot: number): Panel {
       { text: track.title, tone: "body", wrap: true },
       { text: track.channel, tone: "muted" },
     ]),
-    // 題を視聴ページへのリンクにする。埋め込みを出せない VR でも、ここから辿れる。
+    // 題を視聴ページへのリンクにする。映像を出せない VR でも、あとで開いて見られる。
     detail: profile.tracks.flatMap((track): DetailRow[] => [
       {
         kind: "heading",

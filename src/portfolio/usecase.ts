@@ -1,4 +1,12 @@
-import type { Link, Panel, Pointed, PortfolioState } from "./models";
+import type {
+  Embed,
+  Link,
+  Panel,
+  Playback,
+  PlaybackStatus,
+  Pointed,
+  PortfolioState,
+} from "./models";
 import { samePointed } from "./models";
 import { buildPanels } from "./panels";
 import type { PanelView, ProfileRepository } from "./repository";
@@ -15,6 +23,7 @@ export class PortfolioUsecase {
   #opened: Panel | undefined;
   #page = 0;
   #later: readonly Link[] = [];
+  #playback: Playback | undefined;
 
   constructor(profiles: ProfileRepository, views: readonly PanelView[]) {
     this.#profiles = profiles;
@@ -28,6 +37,7 @@ export class PortfolioUsecase {
       opened: this.#opened,
       page: this.#page,
       later: this.#later,
+      playback: this.#playback,
     };
   }
 
@@ -56,6 +66,9 @@ export class PortfolioUsecase {
       case "scroll":
         this.#scroll(pointed.delta);
         break;
+      case "play":
+        this.#togglePlayback(pointed.embed);
+        break;
       case "detail":
       case "exit":
         // 詳細の、操作の無い部分では何もしない。VR の終了は xr のコンテキストが受ける。
@@ -70,6 +83,36 @@ export class PortfolioUsecase {
   clearLater(): void {
     if (this.#later.length === 0) return;
     this.#later = [];
+    this.#publish();
+  }
+
+  // 再生を止める。VR を出たときと、プレイヤーの側で止めたときに呼ぶ。
+  stopPlayback(): void {
+    if (!this.#playback) return;
+    this.#playback = undefined;
+    this.#publish();
+  }
+
+  // プレイヤーからの知らせを反映する。id は知らせてきた動画の ID である。
+  // 止めたあとや、別の動画へ替えたあとに届いた古い知らせは捨てる。
+  // ended は最後まで再生し終えたことを表し、再生を頼んでいない状態へ戻す。
+  reportPlayback(id: string, status: PlaybackStatus | "ended"): void {
+    const playback = this.#playback;
+    if (!playback || playback.embed.id !== id) return;
+    if (status === "ended") {
+      this.stopPlayback();
+      return;
+    }
+    if (playback.status === status) return;
+    this.#playback = { embed: playback.embed, status };
+    this.#publish();
+  }
+
+  // 再生している埋め込みを選んだら止める。再生できなかった埋め込みを選んだら、頼み直す。
+  #togglePlayback(embed: Embed): void {
+    const current = this.#playback;
+    const stop = current?.embed.id === embed.id && current.status !== "failed";
+    this.#playback = stop ? undefined : { embed, status: "requested" };
     this.#publish();
   }
 

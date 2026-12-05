@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Link, PortfolioState, Profile } from "../../src/portfolio/models";
+import type { Embed, Link, PortfolioState, Profile } from "../../src/portfolio/models";
 import type { PanelView, ProfileRepository } from "../../src/portfolio/repository";
 import { PortfolioUsecase } from "../../src/portfolio/usecase";
 import { PROFILE } from "./fixture";
@@ -24,6 +24,9 @@ class FakeView implements PanelView {
 
 const LINK_A: Link = { label: "a", url: "https://example.com/a" };
 const LINK_B: Link = { label: "b", url: "https://example.com/b" };
+
+const EMBED_A: Embed = { kind: "youtube", id: "aaaaaaaaaaa", title: "a" };
+const EMBED_B: Embed = { kind: "youtube", id: "bbbbbbbbbbb", title: "b" };
 
 async function setup() {
   const views = [new FakeView(), new FakeView()];
@@ -145,5 +148,69 @@ describe("PortfolioUsecase の「あとで開く」", () => {
     portfolio.select({ kind: "link", link: LINK_A });
     portfolio.clearLater();
     expect(view.last?.later).toEqual([]);
+  });
+});
+
+describe("PortfolioUsecase の再生", () => {
+  it("埋め込みを選ぶと再生を頼み、もう一度選ぶと止める", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    expect(view.last?.playback).toEqual({ embed: EMBED_A, status: "requested" });
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    expect(view.last?.playback).toBeUndefined();
+  });
+
+  it("再生しているあいだに別の埋め込みを選ぶと、そちらへ替わる", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    portfolio.reportPlayback(EMBED_A.id, "playing");
+    portfolio.select({ kind: "play", embed: EMBED_B });
+    expect(view.last?.playback).toEqual({ embed: EMBED_B, status: "requested" });
+  });
+
+  it("埋め込みを選んでも詳細は開いたままで、詳細を閉じても再生は続く", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.select({ kind: "panel", id: "about" });
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    expect(view.last?.opened?.id).toBe("about");
+    portfolio.select({ kind: "close" });
+    expect(view.last?.playback?.embed).toBe(EMBED_A);
+  });
+
+  it("プレイヤーからの知らせで、進み具合が変わる", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    portfolio.reportPlayback(EMBED_A.id, "playing");
+    expect(view.last?.playback?.status).toBe("playing");
+    const count = view.states.length;
+    portfolio.reportPlayback(EMBED_A.id, "playing");
+    expect(view.states.length).toBe(count);
+    portfolio.reportPlayback(EMBED_A.id, "ended");
+    expect(view.last?.playback).toBeUndefined();
+  });
+
+  it("再生できなかった埋め込みをもう一度選ぶと、頼み直す", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    portfolio.reportPlayback(EMBED_A.id, "failed");
+    expect(view.last?.playback?.status).toBe("failed");
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    expect(view.last?.playback).toEqual({ embed: EMBED_A, status: "requested" });
+  });
+
+  it("再生していない動画についての知らせは捨てる", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.reportPlayback(EMBED_A.id, "playing");
+    expect(view.last?.playback).toBeUndefined();
+    portfolio.select({ kind: "play", embed: EMBED_B });
+    portfolio.reportPlayback(EMBED_A.id, "failed");
+    expect(view.last?.playback).toEqual({ embed: EMBED_B, status: "requested" });
+  });
+
+  it("止めると、再生を頼んでいない状態へ戻る", async () => {
+    const { portfolio, view } = await setup();
+    portfolio.select({ kind: "play", embed: EMBED_A });
+    portfolio.stopPlayback();
+    expect(view.last?.playback).toBeUndefined();
   });
 });

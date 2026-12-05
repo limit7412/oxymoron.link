@@ -1,4 +1,5 @@
 import type { DetailRow, Embed, Panel, Profile, RichText } from "../src/portfolio/models";
+import { EMBED_ALLOW, youtubeEmbedUrl } from "../src/portfolio/panels";
 
 // 一覧表示の HTML と、メタ情報の生成（仕様書 2.1、5.4）。
 //
@@ -73,18 +74,18 @@ const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 
 // 埋め込みのプレイヤー。
 //
+// YouTube が配っている埋め込みのコードと同じ形にしてある。大きさと枠は CSS で決めるので、
+// width、height、frameborder は書かない。共有した人を表す si も付けない。
 // 外部から読み込むのはこの iframe だけで、応答ヘッダーの frame-src でも同じ配信元に限っている
-// （public/_headers）。youtube-nocookie.com は、再生するまで利用者の閲覧を記録しない配信元である。
-// loading="lazy" を付け、画面に入るまで読み込まない。3D の表示のあいだは一覧が隠れているので、
-// 詳細を開くまで YouTube へは通信しない。
+// （public/_headers）。loading="lazy" を付け、画面に入るまで読み込まない。3D の表示のあいだは
+// 一覧が隠れているので、詳細を開くまで YouTube へは通信しない。
 function renderEmbed(embed: Embed): string {
   if (!YOUTUBE_ID.test(embed.id)) throw new Error(`YouTube の動画の ID が不正である: ${embed.id}`);
-  const src = `https://www.youtube-nocookie.com/embed/${embed.id}`;
   return [
     `<div class="embed">`,
-    `<iframe src="${src}" title="${escapeHtml(embed.title)}" loading="lazy"`,
-    ` allow="autoplay; encrypted-media; picture-in-picture; fullscreen"`,
-    ` referrerpolicy="strict-origin-when-cross-origin"></iframe>`,
+    `<iframe src="${youtubeEmbedUrl(embed.id)}" title="${escapeHtml(embed.title)}" loading="lazy"`,
+    ` allow="${EMBED_ALLOW}"`,
+    ` referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`,
     `</div>`,
   ].join("");
 }
