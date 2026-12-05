@@ -67,8 +67,9 @@ describe("renderList", () => {
 describe("renderList の埋め込み", () => {
   it("楽曲の節に、YouTube のプレイヤーを出す", () => {
     expect(html).toContain(
-      '<iframe src="https://www.youtube-nocookie.com/embed/abcDEF_-123" title="見本の曲 &lt;1&gt;" loading="lazy"',
+      '<iframe src="https://www.youtube.com/embed/abcDEF_-123" title="見本の曲 &lt;1&gt;" loading="lazy"',
     );
+    expect(html).toContain(' referrerpolicy="strict-origin-when-cross-origin" allowfullscreen>');
     expect(html.match(/<iframe /g)).toHaveLength(1);
   });
 

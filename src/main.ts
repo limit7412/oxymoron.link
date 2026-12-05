@@ -58,6 +58,8 @@ async function boot(): Promise<void> {
         stage.setImmersive(immersive);
         page.setImmersive(immersive);
         if (immersive) stage.setFloorAtOrigin(kind === "local-floor");
+        // VR の中から始めた再生は、VR を出たら止める。通常表示では、詳細のプレイヤーで再生する。
+        if (!immersive) portfolio.stopPlayback();
         if (state === "idle") {
           stage.resetView();
           fitToWindow(renderer, stage.camera);

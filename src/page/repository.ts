@@ -1,17 +1,20 @@
-import type { Link, Pointed, PortfolioState } from "../portfolio/models";
+import type { Link, PlaybackStatus, Pointed, PortfolioState } from "../portfolio/models";
 import type { PanelView } from "../portfolio/repository";
+import { EmbedPlayer } from "./player";
 
 // HTML の表示。PanelView の実装である。
 //
 // 内容そのものは、ビルドのときに index.html へ埋め込んだ一覧（build/html.ts）にある。
 // ここでは、その一覧の表示と 3D の表示の切り替え、空間に重ねて出す名前とパネルの並び、
-// 詳細のダイアログ、「あとで開く」の一覧を扱う。位置のヒントは使わない。
+// 詳細のダイアログ、「あとで開く」の一覧、VR の中から再生した埋め込みのプレイヤーを扱う。
+// 位置のヒントは使わない。
 
 // 操作の伝え先。portfolio の usecase がこれにあたる。
 export interface PageActions {
   point(pointed: Pointed | undefined): void;
   select(pointed: Pointed | undefined): void;
   clearLater(): void;
+  reportPlayback(id: string, status: PlaybackStatus | "ended"): void;
 }
 
 // spatial は 3D の表示、list は一覧表示である（仕様書 2.1）。
@@ -36,6 +39,7 @@ export class PageView implements PanelView {
   readonly #laterLinks: HTMLElement;
   readonly #showSpatial: HTMLButtonElement;
   readonly #showList: HTMLButtonElement;
+  readonly #player: EmbedPlayer;
   #actions: PageActions | undefined;
   #state: PortfolioState | undefined;
   #immersive = false;
@@ -55,6 +59,9 @@ export class PageView implements PanelView {
     this.#laterLinks = element(root, "#later-links");
     this.#showSpatial = element(root, "#show-spatial");
     this.#showList = element(root, "#show-list");
+    this.#player = new EmbedPlayer(element(root, "#player"), (id, status) => {
+      this.#actions?.reportPlayback(id, status);
+    });
 
     // 重ねて出す名前は、一覧の見出しから写す。
     element<HTMLElement>(root, "#overlay-name").textContent =
@@ -141,6 +148,15 @@ export class PageView implements PanelView {
 
     if (previous?.opened !== state.opened) this.#renderDialog(state);
     if (previous?.later !== state.later) this.#renderLater(state.later);
+    if (previous?.playback !== state.playback) this.#renderPlayer(state);
+  }
+
+  // 再生を頼まれたらプレイヤーを置き、止められたら捨てる。
+  // 進み具合だけが変わったときは、置いてあるプレイヤーをそのままにする。
+  #renderPlayer(state: PortfolioState): void {
+    const playback = state.playback;
+    if (!playback) this.#player.stop();
+    else if (playback.status === "requested") this.#player.play(playback);
   }
 
   #renderNav(state: PortfolioState): void {

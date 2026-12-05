@@ -11,7 +11,7 @@ async function open(page: Page): Promise<string[]> {
   });
   page.on("pageerror", (error) => errors.push(String(error)));
   // 埋め込みのプレイヤーは、空の応答に差し替える。YouTube の応答に結果が左右されないようにする。
-  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+  await page.route("https://www.youtube.com/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><title>player</title>" }),
   );
   await page.goto("/");
@@ -78,7 +78,7 @@ test.describe("通常表示", () => {
     await expect(dialog).toBeVisible();
     const player = dialog.locator("iframe");
     await expect(player).toBeVisible();
-    await expect(player).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    await expect(player).toHaveAttribute("src", /^https:\/\/www\.youtube\.com\/embed\//);
 
     await page.locator("#detail-close").click();
     await expect(dialog).toBeHidden();
