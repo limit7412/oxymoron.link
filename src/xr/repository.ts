@@ -90,6 +90,8 @@ export class WebXrSessionRepository implements XrSessionRepository {
     };
 
     try {
+      // Three.js が受け取るより前に登録する。順序は tolerateWithheldPoses の説明にある。
+      tolerateWithheldPoses(session);
       const kind = await referenceSpaceKind(session);
       manager.setReferenceSpaceType(kind);
       manager.addEventListener("sessionend", onSessionEnd);
@@ -110,6 +112,48 @@ export class WebXrSessionRepository implements XrSessionRepository {
   async end(): Promise<void> {
     await this.#session?.end();
   }
+}
+
+// 入力のイベントのうち、Three.js がコントローラーの姿勢を読むもの。
+const INPUT_EVENTS = [
+  "select",
+  "selectstart",
+  "selectend",
+  "squeeze",
+  "squeezestart",
+  "squeezeend",
+] as const;
+
+// ブラウザが姿勢を出さない状態でも、Three.js の処理が例外で止まらないようにする。
+//
+// PC の Chrome は、ページにフォーカスが無いあいだなど、姿勢を出せない状態では
+// XRFrame.getPose で SecurityError を投げる。Three.js はこれを受けないので、
+// フレームの処理や入力のイベントの処理が途中で止まり、描画も選択も行われなくなる。
+// 姿勢が無い場合（null）の扱いは Three.js にあるので、例外を null に置き換える。
+//
+// Three.js より先にフレームを受け取る必要がある。イベントのリスナーは登録した順に呼ばれるので、
+// WebXRManager.setSession より前に呼ぶ。
+export function tolerateWithheldPoses(session: XRSession): void {
+  const request = session.requestAnimationFrame.bind(session);
+  session.requestAnimationFrame = (callback) =>
+    request((time, frame) => {
+      tolerate(frame);
+      callback(time, frame);
+    });
+  for (const type of INPUT_EVENTS) {
+    session.addEventListener(type, (event) => tolerate(event.frame));
+  }
+}
+
+function tolerate(frame: XRFrame): void {
+  const getPose = frame.getPose.bind(frame);
+  frame.getPose = (space, baseSpace) => {
+    try {
+      return getPose(space, baseSpace);
+    } catch {
+      return undefined;
+    }
+  };
 }
 
 // local-floor が使えるかを、実際に要求して確かめる。
@@ -162,7 +206,12 @@ export class WebXrInputRepository implements XrInputRepository {
     if (!manager.isPresenting || !space) return undefined;
     // getFrame は、XR のフレームの外では値を持たない。
     const frame = manager.getFrame() as XRFrame | null;
-    return frame?.getViewerPose(space)?.transform.position.y;
+    try {
+      return frame?.getViewerPose(space)?.transform.position.y;
+    } catch {
+      // 姿勢を出せない状態では例外になるブラウザがある。出るまで待つ。
+      return undefined;
+    }
   }
 }
 
