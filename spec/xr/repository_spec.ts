@@ -26,12 +26,12 @@ describe("tolerateWithheldPoses", () => {
   it("フレームの処理で姿勢が出なくても、例外にせず、姿勢が無いものとして渡す", () => {
     const session = new FakeSession();
     tolerateWithheldPoses(session as unknown as XRSession);
-    let pose: XRPose | undefined | null = null;
+    let pose: XRPose | undefined | null;
     session.requestAnimationFrame((_time, frame) => {
       pose = frame.getPose(SPACE, SPACE);
     });
     session.callbacks[0]?.(0, withholdingFrame());
-    expect(pose).toBeUndefined();
+    expect(pose).toBeNull();
   });
 
   it("入力のイベントでも、あとから登録したリスナーへ、例外を投げないフレームを渡す", () => {
@@ -40,7 +40,7 @@ describe("tolerateWithheldPoses", () => {
     let called = false;
     session.addEventListener("select", (event) => {
       const { frame } = event as XRInputSourceEvent;
-      expect(frame.getPose(SPACE, SPACE)).toBeUndefined();
+      expect(frame.getPose(SPACE, SPACE)).toBeNull();
       called = true;
     });
     session.dispatchEvent(Object.assign(new Event("select"), { frame: withholdingFrame() }));

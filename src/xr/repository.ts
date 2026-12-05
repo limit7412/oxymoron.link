@@ -151,7 +151,9 @@ function tolerate(frame: XRFrame): void {
     try {
       return getPose(space, baseSpace);
     } catch {
-      return undefined;
+      // 姿勢が無いことを、WebXR は null で表す。Three.js も null と比べて判定する。
+      // 型定義は undefined としているので、型だけ合わせる。
+      return null as unknown as undefined;
     }
   };
 }
